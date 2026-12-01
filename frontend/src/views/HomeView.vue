@@ -14,567 +14,530 @@
     <div v-else v-html="homeContent"></div>
   </div>
 
-  <!-- The built-in page supplies marketplace summaries when no custom home content is configured. -->
+  <!-- The built-in landing page preserves the full-width application header and language switcher. -->
   <div
     v-else
-    class="ba-theme-shell relative flex min-h-screen flex-col overflow-hidden pt-[var(--header-h)] text-gray-950 dark:text-white"
+    class="relative flex min-h-screen flex-col overflow-x-clip bg-white pt-[var(--header-h)] text-gray-950 dark:bg-[var(--page-bg)] dark:text-white"
   >
-    <div class="ba-theme-backdrop pointer-events-none fixed inset-0"></div>
-
-    <!-- Share the application header while reserving its fixed height in the public page shell. -->
+    <!-- Share the full-width application header including search, navigation, theme, and locale switcher. -->
     <AppHeader public-page />
 
-    <main
-      v-content-reveal="motionRoute?.path"
-      class="relative z-10 flex-1 px-6 pb-16 pt-16 md:px-8 md:pb-20"
-    >
-      <section class="mx-auto max-w-5xl text-center">
-        <h1
-          class="mx-auto max-w-4xl text-4xl font-bold leading-[1.05] tracking-tight text-gray-950 dark:text-white sm:text-5xl md:text-6xl lg:text-7xl"
-        >
-          {{ homeHeroTitle }}
-        </h1>
-        <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-gray-600 dark:text-dark-300">
-          {{ homeHeroSubtitle }}
-        </p>
-
-        <div class="mt-8 grid grid-cols-1 gap-3 sm:mx-auto sm:w-fit sm:grid-cols-2 sm:gap-4">
-          <router-link
-            :to="isAuthenticated ? dashboardPath : '/login'"
-            class="inline-flex min-h-11 min-w-[180px] items-center justify-center gap-2 rounded-control bg-primary-600 px-6 py-2 text-sm font-semibold text-white shadow-none transition hover:bg-primary-700"
-          >
-            {{ isAuthenticated ? t('home.goToDashboard') : t('home.getStarted') }}
-            <Icon name="arrowRight" size="sm" :stroke-width="2" />
-          </router-link>
-          <router-link
-            to="/models"
-            class="inline-flex min-h-11 min-w-[180px] items-center justify-center gap-2 rounded-control border border-gray-200 bg-white px-6 py-2 text-sm font-semibold text-gray-900 shadow-sm transition hover:border-black/20 hover:text-primary-600 dark:border-dark-700 dark:bg-dark-900 dark:text-dark-100 dark:hover:border-primary-500"
-          >
-            {{ t('home.exploreMarketplace') }}
-            <span class="relative flex h-5 w-5 items-center justify-center overflow-hidden">
-              <MotionTransition name="home-marketplace-icon" mode="out-in">
-                <ProviderIcon
-                  v-if="homeMarketplaceButtonBrand"
-                  :key="homeMarketplaceButtonBrand"
-                  :brand="homeMarketplaceButtonBrand"
-                  size="18px"
-                />
-                <Icon
-                  v-else
-                  key="marketplace-fallback"
-                  name="sparkles"
-                  size="sm"
-                  class="text-primary-500"
-                />
-              </MotionTransition>
-            </span>
-          </router-link>
-        </div>
-      </section>
-
-      <section class="mx-auto mt-12 grid max-w-4xl grid-cols-4 gap-2 sm:gap-4 md:mt-16 md:gap-6">
-        <div v-for="card in homeStatsCards" :key="card.key" class="min-w-0 text-center">
-          <!-- Scale the numbers on wider phones while leaving room for compact values with localized suffixes. -->
-          <p
-            class="break-words text-[clamp(0.75rem,calc(5vw_-_0.1875rem),1.5rem)] font-bold leading-tight tabular-nums tracking-tight text-gray-950 dark:text-white sm:text-3xl md:text-4xl"
-          >
-            {{ card.value }}
-          </p>
-          <p
-            class="mt-1 break-words text-xs leading-snug text-gray-500 dark:text-dark-400 md:mt-2 md:text-sm"
-          >
-            {{ card.label }}
-          </p>
-        </div>
-      </section>
-      <p v-if="homeStatsError" class="mt-4 text-center text-xs text-gray-500 dark:text-dark-400">
-        {{ t('home.stats.unavailable') }}
-      </p>
-
-      <!-- Each link covers its card, and flexible text panels align the links along the bottom when descriptions wrap. -->
-      <section class="mx-auto mt-20 grid max-w-7xl gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <article
-          class="group relative isolate flex flex-col overflow-hidden rounded-surface border border-gray-200 bg-white transition-colors duration-fast hover:border-black/20 focus-within:border-black/20 dark:border-dark-800 dark:bg-dark-900 dark:hover:border-dark-600"
-        >
-          <div
-            class="relative h-44 shrink-0 overflow-hidden border-b border-gray-200 bg-[var(--page-bg)] dark:border-dark-800"
-          >
+    <main v-content-reveal="motionRoute?.path" class="relative z-10 flex-1">
+      <!-- Section 1: Spatial Hero & Interactive Console Stage -->
+      <section class="relative overflow-hidden px-4 pb-20 pt-16 sm:px-6 sm:pb-24 sm:pt-20">
+        <div class="mx-auto max-w-5xl">
+          <div class="mx-auto max-w-4xl text-center">
             <div
-              class="absolute inset-0 grid grid-rows-5 p-2 transition-transform duration-normal motion-safe:group-hover:scale-105"
+              class="mb-6 inline-flex items-center gap-2 rounded-full border border-gray-200/80 bg-gray-100 px-4 py-1.5 text-xs font-medium text-gray-600 dark:border-white/10 dark:bg-white/5 dark:text-dark-300"
+            >
+              <Icon name="sparkles" size="xs" class="text-primary-600 dark:text-primary-500" />
+              <span>{{ t('home.spatial.kicker') }}</span>
+            </div>
+
+            <h1
+              v-if="hasCustomHeroTitle"
+              class="text-4xl font-bold leading-[1.14] tracking-tight text-gray-950 dark:text-white sm:text-5xl md:text-6xl"
+            >
+              {{ customHeroTitle }}
+            </h1>
+            <h1
+              v-else
+              class="text-4xl font-bold leading-[1.16] tracking-tight text-gray-950 dark:text-white sm:text-5xl md:text-6xl"
+            >
+              <span>{{ t('home.spatial.heroLead') }}</span>
+              <br />
+              <span class="home-hero-gradient">{{ t('home.spatial.heroHighlight') }}</span>
+            </h1>
+
+            <p
+              class="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-gray-600 dark:text-dark-300 sm:text-lg"
+            >
+              {{ homeHeroSubtitle }}
+            </p>
+
+            <div class="mt-9 flex flex-wrap items-center justify-center gap-3.5">
+              <router-link
+                :to="isAuthenticated ? dashboardPath : '/login'"
+                class="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary-600 px-7 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700"
+              >
+                <span>{{
+                  isAuthenticated ? t('home.goToDashboard') : t('home.spatial.startNow')
+                }}</span>
+                <Icon name="arrowRight" size="sm" :stroke-width="2" />
+              </router-link>
+
+              <a
+                v-if="docUrl"
+                :href="docUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-gray-200 bg-gray-100 px-7 py-3 text-sm font-semibold text-gray-900 transition hover:bg-gray-200/80 dark:border-white/10 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+              >
+                <Icon name="book" size="sm" />
+                <span>{{ t('home.spatial.readDocs') }}</span>
+              </a>
+              <router-link
+                v-else
+                to="/models"
+                class="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-gray-200 bg-gray-100 px-7 py-3 text-sm font-semibold text-gray-900 transition hover:bg-gray-200/80 dark:border-white/10 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+              >
+                <Icon name="modelMarketplace" size="sm" />
+                <span>{{ t('home.exploreMarketplace') }}</span>
+              </router-link>
+            </div>
+          </div>
+
+          <!-- Focal Interactive Spatial Console Stage -->
+          <div class="relative mx-auto mt-14 max-w-5xl sm:mt-16">
+            <div
+              class="home-prism-aura pointer-events-none opacity-55 dark:opacity-50"
+              aria-hidden="true"
+            ></div>
+
+            <div
+              class="relative overflow-hidden rounded-dialog border border-white/15 bg-gray-900 text-gray-100 shadow-2xl dark:border-dark-500 dark:bg-dark-950"
             >
               <div
-                v-for="row in homeProviderCloudRows"
-                :key="row[0]"
-                class="grid w-full grid-flow-col auto-cols-fr place-items-center justify-self-center even:w-4/5"
+                class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-white/[0.03] px-5 py-3.5"
               >
-                <span
-                  v-for="brand in row"
-                  :key="brand"
-                  class="flex h-7 w-7 items-center justify-center rounded-full border border-gray-100 bg-white/95 text-gray-700 dark:border-dark-700 dark:bg-dark-900 dark:text-dark-100"
+                <div class="flex flex-wrap items-center gap-4">
+                  <div class="flex items-center gap-1.5" aria-hidden="true">
+                    <span class="h-3 w-3 rounded-full bg-rose-500"></span>
+                    <span class="h-3 w-3 rounded-full bg-amber-400"></span>
+                    <span class="h-3 w-3 rounded-full bg-emerald-500"></span>
+                  </div>
+
+                  <div
+                    class="flex flex-wrap items-center gap-1 rounded-full bg-white/[0.06] p-1"
+                    role="tablist"
+                    aria-label="Demo model selector"
+                  >
+                    <button
+                      v-for="item in consoleModels"
+                      :key="item.key"
+                      type="button"
+                      role="tab"
+                      :aria-selected="activeDemoModel === item.key"
+                      @click="activeDemoModel = item.key"
+                      :class="[
+                        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition',
+                        activeDemoModel === item.key
+                          ? 'bg-white text-gray-950 shadow-sm'
+                          : 'text-gray-400 hover:text-white',
+                      ]"
+                    >
+                      <ProviderIcon
+                        :brand="item.brand"
+                        :color="
+                          item.brand === 'OpenAI'
+                            ? activeDemoModel === item.key
+                              ? '#111827'
+                              : '#e4e4e7'
+                            : undefined
+                        "
+                        size="14px"
+                      />
+                      <span>{{ item.label }}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <div
+                    class="flex items-center gap-1 rounded-full bg-white/[0.06] p-1"
+                    role="tablist"
+                    aria-label="SDK language selector"
+                  >
+                    <button
+                      v-for="sdk in consoleSdks"
+                      :key="sdk.key"
+                      type="button"
+                      role="tab"
+                      :aria-selected="activeDemoSdk === sdk.key"
+                      @click="activeDemoSdk = sdk.key"
+                      :class="[
+                        'rounded-full px-2.5 py-1 text-xs font-medium transition',
+                        activeDemoSdk === sdk.key
+                          ? 'bg-white/15 text-white'
+                          : 'text-gray-400 hover:text-white',
+                      ]"
+                    >
+                      {{ sdk.label }}
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    @click="copyConsoleCode"
+                    class="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-xs font-medium text-gray-300 transition hover:bg-white/15 hover:text-white"
+                  >
+                    <Icon :name="codeCopied ? 'check' : 'copy'" size="xs" />
+                    <span>{{
+                      codeCopied ? t('home.spatial.copied') : t('home.spatial.copyCode')
+                    }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 lg:grid-cols-12">
+                <div
+                  class="overflow-x-auto border-b border-white/10 p-6 font-mono text-xs leading-6 text-gray-200 lg:col-span-7 lg:border-b-0 lg:border-r"
                 >
-                  <ProviderIcon :brand="brand" size="18px" />
-                </span>
+                  <pre class="m-0 whitespace-pre"><code>{{ activeConsoleSnippet }}</code></pre>
+                </div>
+
+                <div class="flex flex-col justify-between bg-white/[0.02] p-6 lg:col-span-5">
+                  <div>
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-medium text-gray-400">{{
+                        t('home.spatial.consolePreview')
+                      }}</span>
+                      <span
+                        class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-400"
+                      >
+                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                        200 OK
+                      </span>
+                    </div>
+
+                    <div
+                      class="mt-4 rounded-surface border border-white/10 bg-white/[0.04] p-4 text-xs leading-6 text-gray-200"
+                    >
+                      <div class="mb-2 flex items-center gap-2 font-semibold text-white">
+                        <ProviderIcon
+                          :brand="activeDemoMeta.brand"
+                          :color="activeDemoMeta.brand === 'OpenAI' ? '#ffffff' : undefined"
+                          size="14px"
+                        />
+                        <span>{{ activeDemoMeta.label }}</span>
+                      </div>
+                      <p class="m-0 text-gray-300">{{ activeDemoMeta.reply }}</p>
+                    </div>
+                  </div>
+
+                  <div class="mt-5 grid grid-cols-2 gap-3 text-xs">
+                    <div class="rounded-surface border border-white/10 bg-white/[0.03] p-3">
+                      <div class="text-gray-400">{{ t('home.spatial.ttftLabel') }}</div>
+                      <div class="mt-1 font-mono font-semibold tabular-nums text-white">
+                        {{ activeDemoMeta.ttft }}
+                      </div>
+                    </div>
+                    <div class="rounded-surface border border-white/10 bg-white/[0.03] p-3">
+                      <div class="text-gray-400">{{ t('home.spatial.endpointLabel') }}</div>
+                      <div
+                        class="mt-1 truncate font-mono font-semibold text-primary-400"
+                        :title="activeDemoMeta.endpoint"
+                      >
+                        {{ activeDemoMeta.endpoint }}
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-          <div class="flex flex-1 flex-col p-5">
-            <h2 class="text-base font-semibold text-gray-900 dark:text-white">
-              {{ t('home.features.unifiedGateway') }}
-            </h2>
-            <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-dark-300">
-              {{ t('home.features.unifiedGatewayDesc') }}
-            </p>
-            <router-link
-              to="/models"
-              class="mt-auto inline-flex items-center gap-1 self-start pt-4 text-sm font-medium home-feature-link text-link"
-            >
-              {{ t('home.features.browseAll') }}
-              <Icon name="arrowRight" size="xs" />
-            </router-link>
-          </div>
-        </article>
+        </div>
+      </section>
 
-        <article
-          class="group relative isolate flex flex-col overflow-hidden rounded-surface border border-gray-200 bg-white transition-colors duration-fast hover:border-black/20 focus-within:border-black/20 dark:border-dark-800 dark:bg-dark-900 dark:hover:border-dark-600"
-        >
-          <div
-            class="relative flex h-44 shrink-0 items-center justify-center overflow-hidden border-b border-gray-200 bg-[var(--page-bg)] dark:border-dark-800"
-          >
-            <div
-              class="relative h-full w-full transition-transform duration-normal motion-safe:group-hover:scale-105"
+      <!-- Section 2: Asymmetric Bento Showcase -->
+      <section id="home-features" class="bg-gray-50 px-4 py-20 dark:bg-dark-900 sm:px-6 sm:py-24">
+        <div class="mx-auto max-w-5xl">
+          <div class="max-w-2xl">
+            <p
+              class="text-xs font-semibold uppercase tracking-widest text-primary-600 dark:text-primary-500"
             >
+              {{ t('home.spatial.featuresEyebrow') }}
+            </p>
+            <h2
+              class="mt-3 text-3xl font-bold tracking-tight text-gray-950 dark:text-white sm:text-4xl"
+            >
+              {{ t('home.spatial.featuresTitle') }}
+            </h2>
+          </div>
+
+          <div class="mt-12 grid grid-cols-1 gap-5 md:grid-cols-12">
+            <!-- Bento 1: Dark Multi-Protocol Hardware Card -->
+            <article
+              class="relative flex min-h-[296px] flex-col justify-between overflow-hidden rounded-dialog border border-white/15 bg-gray-900 p-8 text-white dark:border-dark-500 dark:bg-dark-800 md:col-span-7"
+            >
+              <div class="home-bento-glow pointer-events-none" aria-hidden="true"></div>
+              <div class="relative z-10">
+                <span
+                  class="inline-flex h-10 w-10 items-center justify-center rounded-surface bg-white/10 text-primary-400"
+                >
+                  <Icon name="bolt" size="md" />
+                </span>
+                <h3 class="mt-5 text-2xl font-bold tracking-tight text-white">
+                  {{ t('home.spatial.bentoGatewayTitle') }}
+                </h3>
+                <p class="mt-2.5 max-w-md text-sm leading-relaxed text-gray-300">
+                  {{ t('home.spatial.bentoGatewayDesc') }}
+                </p>
+              </div>
+              <div class="relative z-10 mt-6 flex flex-wrap gap-2">
+                <span
+                  v-for="chip in bentoProtocolChips"
+                  :key="chip.label"
+                  class="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-gray-200"
+                >
+                  <ProviderIcon
+                    :brand="chip.brand"
+                    :color="chip.brand === 'OpenAI' ? '#e4e4e7' : undefined"
+                    size="14px"
+                  />
+                  <span>{{ chip.label }}</span>
+                </span>
+              </div>
+            </article>
+
+            <!-- Bento 2: Availability & Failover Card -->
+            <article
+              class="flex min-h-[296px] flex-col justify-between rounded-dialog border border-gray-200/80 bg-white p-8 dark:border-dark-500 dark:bg-dark-800 md:col-span-5"
+            >
+              <div>
+                <p
+                  class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-dark-400"
+                >
+                  {{ t('home.spatial.bentoSchedulerEyebrow') }}
+                </p>
+                <div
+                  class="mt-3 text-4xl font-bold tracking-tight tabular-nums text-primary-600 dark:text-primary-500 sm:text-5xl"
+                >
+                  99.98%
+                </div>
+                <h3 class="mt-3 text-lg font-bold text-gray-950 dark:text-white">
+                  {{ t('home.spatial.bentoFailoverTitle') }}
+                </h3>
+                <p class="mt-2 text-sm leading-relaxed text-gray-600 dark:text-dark-300">
+                  {{ t('home.spatial.bentoFailoverDesc') }}
+                </p>
+              </div>
+              <div class="mt-6 flex items-center gap-1.5" aria-hidden="true">
+                <span
+                  v-for="barIndex in 16"
+                  :key="barIndex"
+                  :class="[
+                    'h-6 flex-1 rounded-full',
+                    barIndex === 12 ? 'bg-amber-400' : 'bg-emerald-500/85',
+                  ]"
+                ></span>
+              </div>
+            </article>
+
+            <!-- Bento 3: Sticky Session & Cache Hits Card -->
+            <article
+              class="flex min-h-[296px] flex-col justify-between rounded-dialog border border-gray-200/80 bg-white p-8 dark:border-dark-500 dark:bg-dark-800 md:col-span-5"
+            >
+              <div>
+                <span
+                  class="inline-flex h-10 w-10 items-center justify-center rounded-surface bg-primary-600/10 text-primary-600 dark:bg-primary-500/15 dark:text-primary-500"
+                >
+                  <Icon name="shieldCheck" size="md" />
+                </span>
+                <h3 class="mt-5 text-lg font-bold text-gray-950 dark:text-white">
+                  {{ t('home.spatial.bentoSessionTitle') }}
+                </h3>
+                <p class="mt-2 text-sm leading-relaxed text-gray-600 dark:text-dark-300">
+                  {{ t('home.spatial.bentoSessionDesc') }}
+                </p>
+              </div>
               <div
-                class="absolute left-1/2 top-7 z-10 max-w-[82%] -translate-x-1/2 truncate rounded-control bg-gray-100 px-3.5 py-1.5 text-xs font-medium text-gray-800 dark:bg-dark-900 dark:text-dark-100"
+                class="mt-6 rounded-surface bg-gray-100 px-3.5 py-2.5 font-mono text-xs text-gray-600 dark:bg-white/[0.06] dark:text-dark-300"
               >
-                {{ homeRouteLabel }}
+                {{ t('home.spatial.bentoSessionTag') }}
+              </div>
+            </article>
+
+            <!-- Bento 4: Real-Time Billing Sparkline Card -->
+            <article
+              class="flex min-h-[296px] flex-col justify-between rounded-dialog border border-gray-200/80 bg-white p-8 dark:border-dark-500 dark:bg-dark-800 md:col-span-7"
+            >
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 class="text-lg font-bold text-gray-950 dark:text-white">
+                    {{ t('home.spatial.bentoBillingTitle') }}
+                  </h3>
+                  <p class="mt-2 max-w-md text-sm leading-relaxed text-gray-600 dark:text-dark-300">
+                    {{ t('home.spatial.bentoBillingDesc') }}
+                  </p>
+                </div>
+                <span
+                  class="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                >
+                  {{ t('home.spatial.bentoBillingTag') }}
+                </span>
               </div>
               <svg
-                class="absolute left-1/2 top-12 h-24 w-[220px] -translate-x-1/2 text-gray-300 dark:text-dark-700"
-                viewBox="0 0 220 110"
-                fill="none"
+                class="mt-6 h-32 w-full text-primary-600 dark:text-primary-500"
+                viewBox="0 0 600 140"
+                preserveAspectRatio="none"
                 aria-hidden="true"
               >
+                <defs>
+                  <linearGradient id="home-billing-area" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="currentColor" stop-opacity="0.24" />
+                    <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
                 <path
-                  d="M110 0V30"
-                  stroke="currentColor"
-                  stroke-width="1.35"
-                  stroke-linecap="round"
+                  d="M 0 116 C 42 110, 62 106, 100 100 C 138 94, 162 84, 200 72 C 238 60, 262 34, 300 44 C 338 54, 362 64, 400 56 C 438 48, 462 32, 500 22 C 538 12, 566 10, 600 6 L 600 140 L 0 140 Z"
+                  fill="url(#home-billing-area)"
                 />
                 <path
-                  d="M110 30C110 60 28 52 28 84M110 30C110 55 110 64 110 84M110 30C110 60 192 52 192 84"
+                  d="M 0 116 C 42 110, 62 106, 100 100 C 138 94, 162 84, 200 72 C 238 60, 262 34, 300 44 C 338 54, 362 64, 400 56 C 438 48, 462 32, 500 22 C 538 12, 566 10, 600 6"
+                  fill="none"
                   stroke="currentColor"
-                  stroke-width="1.35"
+                  stroke-width="2.5"
                   stroke-linecap="round"
                 />
               </svg>
-              <div
-                class="absolute bottom-6 left-1/2 flex w-[190px] -translate-x-1/2 justify-between"
-              >
-                <span
-                  v-for="brand in homeRouteProviderBrands"
-                  :key="brand"
-                  class="flex h-9 w-9 items-center justify-center rounded-control border border-gray-100 bg-white text-gray-700 dark:border-dark-700 dark:bg-dark-900 dark:text-dark-100"
-                >
-                  <ProviderIcon :brand="brand" size="20px" />
-                </span>
-              </div>
-            </div>
+            </article>
           </div>
-          <div class="flex flex-1 flex-col p-5">
-            <h2 class="text-base font-semibold text-gray-900 dark:text-white">
-              {{ t('home.features.multiProvider') }}
-            </h2>
-            <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-dark-300">
-              {{ t('home.features.multiProviderDesc') }}
-            </p>
-            <router-link
-              :to="isAuthenticated ? dashboardPath : '/login'"
-              class="mt-auto inline-flex items-center gap-1 self-start pt-4 text-sm font-medium home-feature-link text-link"
-            >
-              {{ t('home.features.learnMore') }}
-              <Icon name="arrowRight" size="xs" />
-            </router-link>
-          </div>
-        </article>
-
-        <article
-          class="group relative isolate flex flex-col overflow-hidden rounded-surface border border-gray-200 bg-white transition-colors duration-fast hover:border-black/20 focus-within:border-black/20 dark:border-dark-800 dark:bg-dark-900 dark:hover:border-dark-600"
-        >
-          <div
-            class="flex h-44 shrink-0 items-center justify-center overflow-hidden border-b border-gray-200 bg-[var(--page-bg)] p-6 dark:border-dark-800"
-          >
-            <div
-              class="w-full max-w-[200px] rounded-surface border border-gray-200 bg-white p-4 shadow-sm transition-transform duration-normal motion-safe:group-hover:scale-105 dark:border-dark-700 dark:bg-dark-900"
-            >
-              <div
-                class="mb-4 flex items-center justify-between text-xs text-gray-500 dark:text-dark-400"
-              >
-                <span>{{ t('home.features.usageChart') }}</span>
-                <Icon name="chart" size="sm" />
-              </div>
-              <div class="space-y-3">
-                <div class="h-2 w-11/12 rounded-full bg-sky-300"></div>
-                <div class="h-2 w-2/3 rounded-full bg-amber-300"></div>
-                <div class="h-2 w-5/6 rounded-full bg-emerald-300"></div>
-                <div class="h-2 w-1/2 rounded-full bg-violet-300"></div>
-              </div>
-            </div>
-          </div>
-          <div class="flex flex-1 flex-col p-5">
-            <h2 class="text-base font-semibold text-gray-900 dark:text-white">
-              {{ t('home.features.balanceQuota') }}
-            </h2>
-            <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-dark-300">
-              {{ t('home.features.balanceQuotaDesc') }}
-            </p>
-            <router-link
-              :to="isAuthenticated ? dashboardPath : '/login'"
-              class="mt-auto inline-flex items-center gap-1 self-start pt-4 text-sm font-medium home-feature-link text-link"
-            >
-              {{ t('home.features.viewUsage') }}
-              <Icon name="arrowRight" size="xs" />
-            </router-link>
-          </div>
-        </article>
-
-        <article
-          class="group relative isolate flex flex-col overflow-hidden rounded-surface border border-gray-200 bg-white transition-colors duration-fast hover:border-black/20 focus-within:border-black/20 dark:border-dark-800 dark:bg-dark-900 dark:hover:border-dark-600"
-        >
-          <div
-            class="flex h-44 shrink-0 items-center justify-center overflow-hidden border-b border-gray-200 bg-[var(--page-bg)] dark:border-dark-800"
-          >
-            <div
-              class="relative flex h-24 w-24 items-center justify-center rounded-full border border-gray-200 bg-white shadow-sm transition-transform duration-normal motion-safe:group-hover:scale-105 dark:border-dark-700 dark:bg-dark-900"
-            >
-              <Icon name="shield" size="xl" class="text-gray-400 dark:text-dark-300" />
-              <span
-                class="absolute -right-1 -top-1 flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300"
-              >
-                <Icon name="check" size="md" :stroke-width="2" :animate-on-hover="false" />
-              </span>
-            </div>
-          </div>
-          <div class="flex flex-1 flex-col p-5">
-            <h2 class="text-base font-semibold text-gray-900 dark:text-white">
-              {{ t('home.features.dataPolicies') }}
-            </h2>
-            <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-dark-300">
-              {{ t('home.features.dataPoliciesDesc') }}
-            </p>
-            <a
-              v-if="docUrl"
-              :href="docUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="mt-auto inline-flex items-center gap-1 self-start pt-4 text-sm font-medium home-feature-link text-link"
-            >
-              {{ t('home.docs') }}
-              <Icon name="externalLink" size="xs" />
-            </a>
-          </div>
-        </article>
+        </div>
       </section>
 
-      <section class="mx-auto mt-20 max-w-7xl">
-        <div class="mb-6 flex items-center justify-between gap-4">
-          <div class="min-w-0">
-            <h2 class="text-base font-medium leading-[1.35] text-gray-950 dark:text-white">
-              {{ t('home.providers.title') }}
-            </h2>
-            <p class="mt-1 text-sm leading-relaxed text-gray-600 dark:text-dark-300">
-              {{ formatMarketplaceStat(totalModelCount) }} {{ t('marketplace.modelsStat') }}
-              ·
-              {{ formatMarketplaceStat(supportedProviders.length) }}
-              {{ t('home.stats.providerTypes') }}
-            </p>
-          </div>
-          <router-link
-            to="/models"
-            class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm leading-relaxed text-link"
-          >
-            {{ t('home.viewAll') }}
-            <Icon name="arrowRight" size="xs" />
-          </router-link>
-        </div>
+      <!-- Section 3: Live Model Plaza Preview -->
+      <section id="home-models" class="px-4 py-20 sm:px-6 sm:py-24">
+        <div class="mx-auto max-w-5xl">
+          <div class="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div>
+              <p
+                class="text-xs font-semibold uppercase tracking-widest text-primary-600 dark:text-primary-500"
+              >
+                {{ t('home.spatial.plazaEyebrow') }}
+              </p>
+              <h2
+                class="mt-3 text-3xl font-bold tracking-tight text-gray-950 dark:text-white sm:text-4xl"
+              >
+                {{ t('home.spatial.plazaTitle') }}
+              </h2>
+            </div>
 
-        <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <template v-if="homeMarketplaceLoading">
+            <div
+              class="inline-flex w-fit items-center gap-1 rounded-full bg-gray-100 p-1 dark:bg-white/[0.08]"
+              role="tablist"
+              aria-label="Model platform filter"
+            >
+              <button
+                v-for="tab in platformFilters"
+                :key="tab.key"
+                type="button"
+                role="tab"
+                :aria-selected="activePlatform === tab.key"
+                @click="activePlatform = tab.key"
+                :class="[
+                  'rounded-full px-3.5 py-1.5 text-xs font-semibold transition',
+                  activePlatform === tab.key
+                    ? 'bg-white text-gray-950 shadow-sm dark:bg-white/15 dark:text-white'
+                    : 'text-gray-600 hover:text-gray-950 dark:text-dark-300 dark:hover:text-white',
+                ]"
+              >
+                {{ tab.label }}
+              </button>
+            </div>
+          </div>
+
+          <div
+            v-if="homeMarketplaceLoading"
+            class="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          >
             <span role="status" :aria-label="t('common.loading')" class="sr-only"></span>
             <article
-              v-for="card in 3"
-              :key="card"
-              class="rounded-surface border border-gray-200 bg-white p-6 dark:border-dark-800 dark:bg-dark-900"
+              v-for="placeholder in 8"
+              :key="placeholder"
+              class="rounded-dialog border border-gray-200/80 bg-gray-50 p-5 dark:border-white/10 dark:bg-dark-900"
               aria-hidden="true"
               aria-busy="true"
               data-loading-skeleton
             >
-              <div class="flex items-start gap-4">
-                <Skeleton :width="48" :height="48" class="shrink-0 rounded-surface" />
-                <div class="min-w-0 flex-1 space-y-2 py-1">
-                  <Skeleton :width="146" :height="20" class="max-w-full" />
-                  <Skeleton :width="92" :height="14" class="max-w-full" />
-                </div>
+              <div class="flex items-center justify-between">
+                <Skeleton :width="32" :height="32" class="rounded-surface" />
+                <Skeleton :width="44" :height="20" class="rounded-full" />
               </div>
+              <Skeleton width="78%" :height="16" class="mt-4" />
+              <Skeleton width="52%" :height="12" class="mt-2" />
               <div
-                class="mt-5 grid grid-cols-2 gap-1 border-t border-gray-200 pt-5 dark:border-dark-800 sm:gap-4"
+                class="mt-4 flex justify-between border-t border-gray-200/80 pt-3 dark:border-white/10"
               >
-                <div v-for="field in 2" :key="field" class="space-y-2">
-                  <Skeleton width="70%" :height="14" />
-                  <Skeleton width="48%" :height="14" />
-                </div>
+                <Skeleton :width="68" :height="12" />
+                <Skeleton :width="68" :height="12" />
               </div>
-              <Skeleton :width="96" :height="16" class="mt-5" />
             </article>
-          </template>
+          </div>
 
           <div
-            v-else-if="supportedProviders.length === 0"
-            class="rounded-surface border border-gray-200 bg-white px-5 py-4 text-center text-sm text-gray-500 dark:border-dark-800 dark:bg-dark-900 dark:text-dark-400 sm:col-span-2 lg:col-span-3"
+            v-else-if="visiblePlazaModels.length === 0"
+            class="mt-10 rounded-dialog border border-gray-200/80 bg-gray-50 px-6 py-10 text-center text-sm text-gray-500 dark:border-white/10 dark:bg-dark-900 dark:text-dark-400"
           >
             {{ homeMarketplaceError ? t('home.providers.unavailable') : t('home.providers.empty') }}
           </div>
 
-          <!-- Resolved featured-model configuration replaces the fallback provider-category cards in its configured order. -->
-          <template v-else-if="featuredModels.length > 0">
+          <div v-else class="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <article
-              v-for="featured in featuredModels"
-              :key="featured.model.id"
-              class="rounded-surface border border-gray-200 bg-white p-6 transition-colors duration-fast hover:border-black/20 focus-within:border-black/20 dark:border-dark-800 dark:bg-dark-900 dark:hover:border-dark-600"
+              v-for="item in visiblePlazaModels"
+              :key="item.key"
+              class="flex flex-col justify-between rounded-dialog border border-gray-200/80 bg-gray-50 p-5 transition duration-fast hover:-translate-y-0.5 hover:bg-white hover:shadow-md dark:border-dark-500 dark:bg-dark-950 dark:hover:bg-dark-800"
             >
-              <div class="flex items-start gap-4">
-                <!-- Use the same model artwork and framed icon treatment as the marketplace cards. -->
-                <span
-                  class="flex h-12 w-12 shrink-0 items-center justify-center rounded-surface border border-gray-200 bg-white shadow-sm dark:border-dark-700 dark:bg-dark-950"
-                >
-                  <ModelIcon :model="featured.model.id" size="28px" />
-                </span>
-                <div class="min-w-0 flex-1">
-                  <h3 class="truncate text-lg font-semibold text-gray-950 dark:text-white">
-                    {{ featured.model.display_name || featured.model.id }}
-                  </h3>
-                  <p
-                    v-if="featured.author"
-                    class="truncate text-sm text-gray-500 dark:text-dark-400"
-                  >
-                    {{ t('home.featured.byAuthor', { author: featured.author }) }}
-                  </p>
-                </div>
-              </div>
-              <dl
-                class="mt-5 grid grid-cols-2 gap-1 border-t border-gray-200 pt-5 text-sm leading-relaxed dark:border-dark-800 sm:gap-4"
-              >
-                <div class="min-w-0">
-                  <dt class="text-gray-600 dark:text-dark-300">{{
-                    t('home.featured.modalities')
-                  }}</dt>
-                  <dd class="flex min-h-[1.625em] items-center">
-                    <ModelCapabilityTags :model="featured.model" class="home-featured-modalities" />
-                  </dd>
-                </div>
-                <div class="min-w-0 text-right">
-                  <dt class="text-gray-600 dark:text-dark-300">{{
-                    t('home.featured.maxDiscount')
-                  }}</dt>
-                  <dd
-                    class="font-medium tabular-nums"
-                    :class="
-                      featured.discountOff
-                        ? 'text-gray-950 dark:text-white'
-                        : 'text-gray-500 dark:text-dark-400'
-                    "
-                  >
-                    {{ featured.discountOff ?? '—' }}
-                  </dd>
-                </div>
-              </dl>
-            </article>
-          </template>
-
-          <template v-else>
-            <article
-              v-for="provider in supportedProviders.slice(0, 6)"
-              :key="provider.key"
-              class="rounded-surface border border-gray-200 bg-white p-6 transition-colors duration-fast hover:border-black/20 focus-within:border-black/20 dark:border-dark-800 dark:bg-dark-900 dark:hover:border-dark-600"
-            >
-              <div class="flex items-start gap-4">
-                <span
-                  class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-gray-50 dark:border-dark-700 dark:bg-dark-950"
-                  :class="providerIconWrapClass(provider)"
-                >
-                  <ProviderIcon :brand="provider.iconBrand" size="22px" />
-                </span>
-                <div class="min-w-0 flex-1">
-                  <h3 class="truncate text-lg font-semibold text-gray-950 dark:text-white">
-                    {{ provider.label }}
-                  </h3>
-                  <p class="text-sm text-gray-500 dark:text-dark-400">
-                    {{ provider.groupCount }} {{ t('home.providers.groups') }}
-                  </p>
-                </div>
-              </div>
-              <div class="mt-5 border-t border-gray-200 pt-5 dark:border-dark-800">
-                <div class="flex items-end justify-between gap-4">
-                  <div>
-                    <p class="text-sm text-gray-500 dark:text-dark-400">
-                      {{ t('home.providers.modelCount') }}
-                    </p>
-                    <p class="mt-1 text-lg font-semibold text-gray-950 dark:text-white">
-                      {{ provider.modelCount }}
-                    </p>
-                  </div>
-                  <p
-                    v-if="provider.officialPriceRatio"
-                    class="max-w-[180px] text-right text-sm font-semibold text-emerald-600 dark:text-emerald-300"
-                  >
-                    {{ formatOfficialPriceRatio(provider.officialPriceRatio) }}
-                  </p>
-                  <p v-else class="text-sm font-medium text-primary-600 dark:text-primary-300">
-                    {{ t('home.providers.supported') }}
-                  </p>
-                </div>
-              </div>
-            </article>
-          </template>
-        </div>
-      </section>
-
-      <section
-        aria-labelledby="home-steps-heading"
-        class="mt-16 text-sm font-[450] leading-[1.625] text-gray-950 dark:text-dark-50 md:mt-20"
-      >
-        <h2 id="home-steps-heading" class="sr-only">{{ t('home.steps.title') }}</h2>
-        <div class="mx-auto grid max-w-4xl gap-12 px-6 md:grid-cols-3">
-          <article v-for="step in homeSteps" :key="step.key" class="flex min-w-0 flex-col gap-4">
-            <div class="flex items-center gap-2 md:gap-3">
-              <span
-                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-950/[0.03] font-medium dark:bg-dark-50/[0.03]"
-              >
-                {{ step.index }}
-              </span>
-              <h3 class="text-base font-medium leading-[1.35]">{{ step.title }}</h3>
-            </div>
-
-            <p class="min-h-10 text-gray-950/[0.69] dark:text-dark-50/[0.69] md:min-h-12">
-              {{ step.description }}
-              <template v-if="step.key === 'api-key' && docUrl">
-                {{ ' ' }}
-                <a
-                  :href="docUrl"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="text-link underline-offset-2 decoration-current/40"
-                >
-                  {{ t('home.steps.apiKey.docs') }}
-                </a>
-              </template>
-            </p>
-
-            <div class="flex w-full max-w-56 flex-col gap-3 pt-4 md:px-2" aria-hidden="true">
-              <div class="flex items-center gap-2">
-                <svg
-                  class="h-5 w-5 shrink-0"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path :d="onboardingPaths[step.icon]" />
-                </svg>
-                <span
-                  v-for="(width, index) in step.illustrationLineWidths"
-                  :key="index"
-                  class="home-step-lines flex h-4 flex-col justify-center gap-0.5"
-                  :class="width"
-                ></span>
-                <span
-                  v-if="step.key === 'api-key'"
-                  class="home-step-sample flex h-6 min-w-0 flex-1 items-center bg-gray-950/5 px-2 text-xs leading-[1.35] tracking-wide text-gray-950/[0.69] dark:bg-dark-50/5 dark:text-dark-50/[0.69]"
-                >
-                  <span class="truncate">TOKENFLUX_API_KEY</span>
-                </span>
-              </div>
-
-              <div v-if="step.key === 'signup'" class="flex gap-2">
-                <span
-                  class="flex h-10 w-10 items-center justify-center rounded-control bg-gray-950/[0.03] dark:bg-dark-50/[0.03]"
-                >
-                  <GoogleMark class="h-5 w-5" />
-                </span>
-                <span
-                  class="flex h-10 w-10 items-center justify-center rounded-control bg-gray-950/[0.03] dark:bg-dark-50/[0.03]"
-                >
-                  <GitHubMark class="h-5 w-5" />
-                </span>
-                <span
-                  class="flex h-10 w-10 items-center justify-center rounded-control bg-gray-950/[0.03] dark:bg-dark-50/[0.03]"
-                >
-                  <LinuxDoMark class="h-5 w-5" />
-                </span>
-                <span
-                  class="flex h-10 w-10 items-center justify-center rounded-control bg-gray-950/[0.03] text-primary-600 dark:bg-dark-50/[0.03] dark:text-primary-500"
-                >
-                  <svg
-                    class="h-5 w-5"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path :d="onboardingPaths.envelope" />
-                  </svg>
-                </span>
-              </div>
-
-              <div v-else-if="step.key === 'recharge'" class="flex flex-col gap-2">
-                <div
-                  v-for="example in homeRechargeExamples"
-                  :key="example.date"
-                  class="home-step-sample flex h-6 items-center gap-2 bg-gray-950/5 px-2 dark:bg-dark-50/5"
-                >
+              <div>
+                <div class="flex items-center justify-between gap-2">
                   <span
-                    class="shrink-0 text-xs leading-[1.35] text-gray-950/[0.69] dark:text-dark-50/[0.69]"
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-surface bg-white shadow-sm dark:bg-white/10"
                   >
-                    {{
-                      formatDate(
-                        example.date,
-                        { month: 'short', day: 'numeric', timeZone: 'UTC' },
-                        locale,
-                      )
-                    }}
+                    <ModelIcon :model="item.model.id" size="18px" />
                   </span>
                   <span
-                    class="home-step-sample h-2 min-w-0 flex-1 bg-gray-950/[0.08] dark:bg-dark-50/[0.08]"
-                  ></span>
-                  <span
-                    class="home-step-sample h-2 min-w-0 flex-1 bg-gray-950/[0.08] dark:bg-dark-50/[0.08]"
-                  ></span>
-                  <span class="shrink-0 font-medium">{{ example.amount }}</span>
+                    v-if="item.rateLabel"
+                    class="rounded-full bg-primary-600/10 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-primary-600 dark:bg-primary-500/15 dark:text-primary-400"
+                  >
+                    {{ item.rateLabel }}
+                  </span>
                 </div>
+
+                <h3
+                  class="mt-4 truncate text-sm font-bold text-gray-950 dark:text-white"
+                  :title="item.model.display_name || item.model.id"
+                >
+                  {{ item.model.display_name || item.model.id }}
+                </h3>
+                <p
+                  class="mt-0.5 truncate text-xs text-gray-500 dark:text-dark-400"
+                  :title="item.groupName"
+                >
+                  {{ item.groupName }}
+                </p>
               </div>
 
               <div
-                v-else
-                class="home-step-sample flex h-6 items-center bg-gray-950/5 px-2 text-xs leading-[1.35] tracking-wider text-gray-950/[0.69] dark:bg-dark-50/5 dark:text-dark-50/[0.69]"
+                class="mt-4 flex items-center justify-between gap-2 border-t border-gray-200/80 pt-3 text-xs tabular-nums text-gray-500 dark:border-white/10 dark:text-dark-400"
               >
-                ••••••••••••••••
+                <span class="truncate">{{ item.priceLeft }}</span>
+                <span class="shrink-0">{{ item.priceRight }}</span>
               </div>
-            </div>
-          </article>
+            </article>
+          </div>
+
+          <div class="mt-9 text-center">
+            <router-link
+              to="/models"
+              class="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-600 transition hover:underline dark:text-primary-500"
+            >
+              <span>{{ t('home.spatial.exploreAllModels') }}</span>
+              <Icon name="arrowRight" size="sm" />
+            </router-link>
+          </div>
         </div>
       </section>
     </main>
 
-    <!-- The footer shares the page backdrop in both themes, with a border separating it from the main content. -->
-    <footer class="relative z-10 border-t border-gray-200 px-6 py-12 dark:border-dark-800 md:px-12">
-      <div class="mx-auto max-w-7xl">
+    <!-- Full-width footer preserving branding, operator text lines, and quick links. -->
+    <footer
+      class="relative z-10 border-t border-gray-200/80 bg-gray-50 px-6 py-12 dark:border-white/10 dark:bg-dark-950 md:px-12"
+    >
+      <div class="mx-auto max-w-5xl">
         <div
           class="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3 lg:flex lg:justify-between lg:gap-8"
         >
-          <div class="col-span-2 sm:col-span-3 lg:col-auto lg:max-w-[240px] lg:shrink-0">
+          <div class="col-span-2 sm:col-span-3 lg:col-auto lg:max-w-[260px] lg:shrink-0">
             <div class="flex items-center gap-2.5">
               <span class="h-8 w-8 shrink-0 overflow-hidden rounded-control shadow-sm">
                 <img
@@ -587,7 +550,7 @@
                 siteName
               }}</span>
             </div>
-            <p class="mt-4 text-sm text-gray-500 dark:text-dark-400">
+            <p class="mt-4 text-xs text-gray-500 dark:text-dark-400">
               &copy; {{ currentYear }} {{ siteName }}. {{ t('home.footer.allRightsReserved') }}
             </p>
             <p
@@ -597,10 +560,6 @@
             >
               {{ line }}
             </p>
-            <!-- A flex wrapper keeps the inline badge out of a line box, so no baseline gap appears below it. -->
-            <div class="mt-4 flex">
-              <PoweredByBadge />
-            </div>
           </div>
 
           <div v-for="column in footerColumns" :key="column.title" class="lg:min-w-[140px]">
@@ -610,7 +569,7 @@
                 <router-link
                   v-if="link.url.startsWith('/')"
                   :to="link.url"
-                  class="text-sm text-gray-500 transition hover:text-gray-950 dark:text-dark-400 dark:hover:text-white"
+                  class="text-xs text-gray-500 transition hover:text-gray-950 dark:text-dark-400 dark:hover:text-white"
                 >
                   {{ link.label }}
                 </router-link>
@@ -619,7 +578,7 @@
                   :href="link.url"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="text-sm text-gray-500 transition hover:text-gray-950 dark:text-dark-400 dark:hover:text-white"
+                  class="text-xs text-gray-500 transition hover:text-gray-950 dark:text-dark-400 dark:hover:text-white"
                 >
                   {{ link.label }}
                 </a>
@@ -636,122 +595,102 @@
 import { useLocaleRefresh } from '@/composables/useLocaleRefresh'
 import { vContentReveal } from '@/directives/contentReveal'
 import { useRoute as useMotionRoute } from 'vue-router'
-
-import MotionTransition from '@/components/common/MotionTransition.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore, useAppStore } from '@/stores'
-import GitHubMark from '@/components/auth/GitHubMark.vue'
-import GoogleMark from '@/components/common/GoogleMark.vue'
+import { setLocale } from '@/i18n'
+import { normalizeLocale } from '@/i18n/catalog'
 import GoogleOneTap from '@/components/auth/GoogleOneTap.vue'
-import LinuxDoMark from '@/components/auth/LinuxDoMark.vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import ProviderIcon from '@/components/common/ProviderIcon.vue'
 import ModelIcon from '@/components/common/ModelIcon.vue'
-import ModelCapabilityTags from '@/components/marketplace/ModelCapabilityTags.vue'
 import Skeleton from '@/components/common/Skeleton.vue'
 import Icon from '@/components/icons/Icon.vue'
-import { getMarketplaceModels, getMarketplaceStats } from '@/api/marketplace'
-import type { MarketplaceGroup, MarketplaceModel, MarketplaceStats } from '@/api/marketplace.types'
-import { formatDate } from '@/utils/format'
-import { onboardingPaths } from './home/onboardingArtwork'
-import { modelAuthor } from './home/modelAuthor'
-import PoweredByBadge from './home/PoweredByBadge.vue'
+import { getMarketplaceModels } from '@/api/marketplace'
+import type { MarketplaceGroup, MarketplaceModel } from '@/api/marketplace.types'
 import { sanitizeUrl } from '@/utils/url'
 import { hasAcceptedLoginAgreement } from '@/utils/loginAgreement'
 import { isGoogleOneTapEligible, isGoogleOneTapOriginSupported } from '@/utils/googleIdentity'
-import {
-  providerBrandDisplayName,
-  providerBrandFilterKey,
-  resolveProviderBrand,
-  resolveProviderBrandKey,
-} from '@/utils/providerBrand'
+import { resolveProviderBrandKey } from '@/utils/providerBrand'
 
-// HomeView.vue combines public branding, optional custom home content, and the
-// built-in marketplace landing page. Configured HTTP(S) content uses an iframe,
-// while configured HTML is inserted directly. The default page groups public
-// models by provider brand, resolves configured featured aliases, and displays
-// independently loaded usage totals with one initial animation per statistic.
+// HomeView.vue combines public site branding, optional administrator home content,
+// and the built-in spatial landing page. Configured HTTP(S) values render in an
+// iframe, while configured HTML renders directly while keeping Google One Tap
+// active. The built-in view reuses the full-width AppHeader with its built-in
+// language switcher, renders an interactive API console preview backed by the
+// site's configured gateway endpoint, highlights platform architecture cards,
+// and populates the model plaza preview from live public marketplace groups.
 //
-// Page setup retains shared account and public-settings initialization. The
-// initial marketplace and statistics reads run together only for the default
-// page; locale changes separately refresh marketplace records. A tracked interval
-// rotates the marketplace action's brand icon, and tracked animation frames update
-// statistics. Teardown clears those handles while in-flight API requests retain
-// their existing independent completion paths without cancellation or identity guards.
+// Mounting synchronizes any supported lang query parameter before loading public
+// settings and public marketplace models. Locale changes triggered from the
+// header refresh localized public settings and marketplace records independently,
+// and component teardown cancels any pending copy-confirmation timer.
 
-// motionRoute supplies the path used to replay the default page's reveal animation.
+// DemoModelKey identifies one selectable flagship model in the interactive console.
+type DemoModelKey = 'claude' | 'openai' | 'gemini'
+
+// DemoSdkKey identifies one selectable request format in the interactive console.
+type DemoSdkKey = 'curl' | 'python' | 'ts'
+
+// PlazaPlatformFilter identifies the active model plaza provider tab.
+type PlazaPlatformFilter = 'all' | 'anthropic' | 'openai' | 'gemini'
+
+// DemoModelMeta stores display metadata and gateway metrics for one console tab.
+interface DemoModelMeta {
+  key: DemoModelKey // Stable tab identifier.
+  label: string // Displayed model tab label.
+  brand: string // ProviderIcon brand lookup name.
+  modelId: string // Model identifier placed in code snippets.
+  endpoint: string // Protocol path shown for curl requests.
+  ttft: string // Representative latency metric string.
+  reply: string // Localized simulated gateway response summary.
+}
+
+// PlazaModelCard binds one live marketplace model to its group label, filter bucket, and formatted pricing.
+interface PlazaModelCard {
+  key: string // Unique Vue key combining group and model ID.
+  model: MarketplaceModel // Live marketplace model entry.
+  groupName: string // Serving group display name.
+  platform: 'anthropic' | 'openai' | 'gemini' | 'other' // Normalized provider filter bucket.
+  rateLabel: string | null // Formatted multiplier badge, or null when hidden.
+  priceLeft: string // Primary pricing or capability summary.
+  priceRight: string // Secondary output pricing or billing label.
+}
+
+// Shared router, translation, authentication, and application settings instances supply
+// page navigation, localized copy, account state, and public configuration.
 const motionRoute = useMotionRoute()
-
-// HomeStatsKey identifies one independently animated statistic in the public landing page.
-type HomeStatsKey = 'today-tokens' | 'total-tokens' | 'total-users' | 'supported-models'
-// HomeStatsIcon restricts configured statistic icon metadata to the supported icon names.
-type HomeStatsIcon = 'bolt' | 'database' | 'users' | 'grid'
-// HomeStepIcon identifies the configured icon for a public onboarding step.
-type HomeStepIcon = 'user' | 'creditCard' | 'key'
-// HomeStatFormat chooses compact notation or whole-number formatting for animated totals.
-type HomeStatFormat = 'compact' | 'number'
-
-// HomeProviderCategory groups marketplace records under one displayed provider identity.
-interface HomeProviderCategory {
-  key: string // Normalized category identity.
-  label: string // Displayed provider category.
-  iconBrand: string // Shared artwork brand identifier.
-}
-
-// HomeProviderSummary aggregates model entries and display ordering for a provider category.
-interface HomeProviderSummary extends HomeProviderCategory {
-  modelCount: number // Model entries across contributing groups.
-  groupCount: number // Contributing group record count.
-  // officialPriceRatio is the smallest valid positive group ratio; omission means
-  // no usable official-price comparison was reported for this provider category.
-  officialPriceRatio?: number
-  sortOrder: number // Minimum configured group order.
-  firstIndex: number // First sorted group position.
-}
-
-// HomeStatsCard carries the configured label, formatted value, and statistic icon metadata.
-interface HomeStatsCard {
-  key: HomeStatsKey // Animated statistic identity.
-  label: string // Translated statistic caption.
-  // value contains formatted statistic text, with loading or missing placeholders
-  // displayed until the corresponding animated numeric value becomes available.
-  value: string
-  icon: HomeStatsIcon // Configured statistic icon identifier.
-  iconWrapClass: string // Configured icon wrapper classes.
-  iconClass: string // Configured icon foreground classes.
-}
-
-// HomeStep describes one numbered instruction in the landing page's introductory sequence.
-interface HomeStep {
-  key: string // Stable instruction identity.
-  index: number // Displayed one-based step number.
-  title: string // Translated instruction heading.
-  description: string // Translated instruction description.
-  icon: HomeStepIcon // Configured instruction icon name.
-  illustrationLineWidths: string[] // Placeholder bar width classes.
-}
-
-// HomeFeaturedModel pairs a public model with its developer byline and formatted discount.
-interface HomeFeaturedModel {
-  model: MarketplaceModel // Selected public model record.
-  // author names the developer of the recognized model family. Null omits the
-  // byline because the marketplace group only identifies a serving product.
-  author: string | null
-  // discountOff displays savings against the official reference price for the group.
-  // A missing, invalid, or undiscounted ratio leaves the value unavailable.
-  discountOff: string | null
-}
-
-// Shared services provide language, account role, and cached public settings for
-// the page's branding, navigation destinations, and optional authentication prompt.
 const { t, locale } = useI18n()
-
 const authStore = useAuthStore()
 const appStore = useAppStore()
 
-// Branding reads injected or cached public settings, filtering logo and documentation
-// URLs while retaining explicitly configured title and subtitle overrides, including empty text.
+// Interactive console and model plaza UI state own local tab selections and copy feedback.
+const activeDemoModel = ref<DemoModelKey>('claude')
+const activeDemoSdk = ref<DemoSdkKey>('curl')
+const activePlatform = ref<PlazaPlatformFilter>('all')
+const codeCopied = ref(false)
+let copyFeedbackTimer: number | null = null
+
+// Marketplace group loading state tracks the live public catalog shown in the model plaza section.
+const marketplaceGroups = ref<MarketplaceGroup[]>([])
+const homeMarketplaceLoading = ref(true)
+const homeMarketplaceError = ref(false)
+
+// Console SDK tabs and Bento protocol chips supply static metadata shared across locales.
+const consoleSdks: Array<{ key: DemoSdkKey; label: string }> = [
+  { key: 'curl', label: 'cURL' },
+  { key: 'python', label: 'Python' },
+  { key: 'ts', label: 'TypeScript' },
+]
+const bentoProtocolChips = [
+  { label: 'Claude', brand: 'Claude' },
+  { label: 'OpenAI', brand: 'OpenAI' },
+  { label: 'Gemini', brand: 'Gemini' },
+  { label: 'Antigravity', brand: 'Antigravity' },
+]
+
+// Branding reads injected or cached public settings, sanitizing logo and documentation
+// URLs while preserving explicit title and subtitle overrides when configured.
 const siteName = computed(() => appStore.siteName || 'TokenRouter')
 const siteLogo = computed(() =>
   sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo || '', {
@@ -763,33 +702,46 @@ const docUrl = computed(() =>
   sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl || ''),
 )
 const homeContent = computed(() => appStore.cachedPublicSettings?.home_content || '')
-const numberLocale = computed(() => locale.value)
-const homeHeroTitle = computed(() =>
-  appStore.cachedPublicSettings?.site_text_overrides?.includes('site_title')
-    ? appStore.cachedPublicSettings.site_title || ''
-    : t('home.heroTitle'),
+const hasCustomHeroTitle = computed(
+  () => appStore.cachedPublicSettings?.site_text_overrides?.includes('site_title') === true,
 )
+const customHeroTitle = computed(() => appStore.cachedPublicSettings?.site_title || '')
 const homeHeroSubtitle = computed(() =>
   appStore.cachedPublicSettings?.site_text_overrides?.includes('site_subtitle')
     ? appStore.cachedPublicSettings.site_subtitle || ''
-    : t('home.heroDescription'),
+    : t('home.spatial.heroSub'),
 )
 
-// Custom content uses the existing HTTP(S)-prefix decision to choose an iframe;
-// every other nonempty value follows the administrator-configured HTML rendering path.
+// apiBaseUrl resolves the primary public gateway URL for console code snippets, falling back
+// to the active browser origin when no custom endpoint is configured.
+const apiBaseUrl = computed(() => {
+  const configured = appStore.cachedPublicSettings?.custom_endpoints?.[0]?.endpoint?.trim()
+  if (configured) {
+    const safeUrl = sanitizeUrl(configured)
+    if (safeUrl) {
+      return safeUrl.replace(/\/+$/, '')
+    }
+  }
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin.replace(/\/+$/, '')
+  }
+  return 'https://api.example.com'
+})
+
+// Custom content uses the HTTP(S)-prefix check to choose an iframe; every other nonempty
+// string renders directly through the administrator HTML branch.
 const isHomeContentUrl = computed(() => {
   const content = homeContent.value.trim()
   return content.startsWith('http://') || content.startsWith('https://')
 })
 
-// Authentication and role select the primary navigation destination without
-// changing the independently evaluated eligibility for the Google One Tap prompt.
+// Authentication and role determine the primary CTA destination independently of One Tap eligibility.
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 const isAdmin = computed(() => authStore.isAdmin)
 const dashboardPath = computed(() => (isAdmin.value ? '/admin/dashboard' : '/dashboard'))
 
-// One Tap eligibility combines loaded public flags, account state, consent for
-// the current agreement revision, captcha policy, client identity, and origin support.
+// One Tap eligibility combines public settings, account state, login agreement acceptance,
+// captcha configuration, client identity, and supported origin rules.
 const googleOneTapClientID = computed(
   () => appStore.cachedPublicSettings?.google_oauth_client_id || '',
 )
@@ -812,12 +764,177 @@ const googleOneTapEligible = computed(() => {
   })
 })
 
-// Copyright text uses a lazily evaluated year snapshot; no clock dependency
-// forces it to recompute while this page remains mounted across a year boundary.
-const currentYear = computed(() => new Date().getFullYear())
+// consoleModels supplies translated gateway summaries and protocol metadata for each demo tab.
+const consoleModels = computed<DemoModelMeta[]>(() => [
+  {
+    key: 'claude',
+    label: 'Opus 5.5',
+    brand: 'Claude',
+    modelId: 'claude-opus-5-5',
+    endpoint: '/v1/messages',
+    ttft: '132ms',
+    reply: t('home.spatial.consoleReplyClaude'),
+  },
+  {
+    key: 'openai',
+    label: 'GPT-6.2-Astra',
+    brand: 'OpenAI',
+    modelId: 'gpt-6.2-astra',
+    endpoint: '/v1/responses',
+    ttft: '118ms',
+    reply: t('home.spatial.consoleReplyOpenai'),
+  },
+  {
+    key: 'gemini',
+    label: 'Gemini 4 Carbon',
+    brand: 'Gemini',
+    modelId: 'gemini-4-carbon',
+    endpoint: '/v1/chat/completions',
+    ttft: '146ms',
+    reply: t('home.spatial.consoleReplyGemini'),
+  },
+])
 
-// Footer text discards empty trimmed lines, and link columns prefer nonempty
-// configured groups over the built-in quick links. Configured URLs remain unchanged.
+// activeDemoMeta returns the selected console model record, defaulting to the first tab.
+const activeDemoMeta = computed<DemoModelMeta>(
+  () =>
+    consoleModels.value.find((item) => item.key === activeDemoModel.value) ||
+    consoleModels.value[0],
+)
+
+// activeConsoleSnippet generates the runnable cURL, Python, or TypeScript example for the
+// selected model using the resolved public gateway base URL.
+const activeConsoleSnippet = computed(() => {
+  const model = activeDemoMeta.value
+  const base = apiBaseUrl.value
+  if (activeDemoSdk.value === 'python') {
+    return `from openai import OpenAI
+
+client = OpenAI(
+    base_url="${base}/v1",
+    api_key="sk-••••••••",
+)
+
+resp = client.chat.completions.create(
+    model="${model.modelId}",
+    messages=[{"role": "user", "content": "Hello!"}],
+)`
+  }
+  if (activeDemoSdk.value === 'ts') {
+    return `import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "${base}/v1",
+  apiKey: "sk-••••••••",
+});
+
+const resp = await client.chat.completions.create({
+  model: "${model.modelId}",
+  messages: [{ role: "user", content: "Hello!" }],
+});`
+  }
+  return `curl -X POST ${base}${model.endpoint} \\
+  -H "Authorization: Bearer sk-••••••••" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "${model.modelId}",
+    "stream": true,
+    "messages": [{ "role": "user", "content": "Hello!" }]
+  }'`
+})
+
+// platformFilters maps provider tabs to translated filter labels for the model plaza header.
+const platformFilters = computed<Array<{ key: PlazaPlatformFilter; label: string }>>(() => [
+  { key: 'all', label: t('home.spatial.filterAll') },
+  { key: 'anthropic', label: t('home.spatial.filterClaude') },
+  { key: 'openai', label: t('home.spatial.filterOpenai') },
+  { key: 'gemini', label: t('home.spatial.filterGemini') },
+])
+
+// allPlazaModels flattens sorted public marketplace groups into display cards with
+// provider buckets and formatted unit pricing, preferring unique model identifiers first.
+const allPlazaModels = computed<PlazaModelCard[]>(() => {
+  const sortedGroups = [...marketplaceGroups.value].sort((left, right) => {
+    const sortDiff = (left.sort_order ?? 0) - (right.sort_order ?? 0)
+    if (sortDiff !== 0) {
+      return sortDiff
+    }
+    return left.id - right.id
+  })
+
+  const currencySymbol = appStore.cachedPublicSettings?.balance_unit_symbol || '$'
+  const cards: PlazaModelCard[] = []
+  const seenModelIds = new Set<string>()
+
+  for (const group of sortedGroups) {
+    const groupBrandSource = group.display_brand?.trim() || group.name.trim()
+    const rateLabel = formatRateMultiplier(group.rate_multiplier, group.hide_rate_multiplier)
+
+    for (const model of group.models) {
+      if (seenModelIds.has(model.id)) {
+        continue
+      }
+      seenModelIds.add(model.id)
+      const platform = classifyModelPlatform(model.id, groupBrandSource)
+      const [priceLeft, priceRight] = formatModelPricePair(model, currencySymbol)
+      cards.push({
+        key: `${group.id}-${model.id}`,
+        model,
+        groupName: group.name,
+        platform,
+        rateLabel,
+        priceLeft,
+        priceRight,
+      })
+    }
+  }
+
+  return cards
+})
+
+// visiblePlazaModels filters the live catalog by active provider tab and caps the grid at 8 cards.
+// In the all-providers view, models are interleaved across provider buckets so one large group
+// does not crowd out other available ecosystems.
+const visiblePlazaModels = computed<PlazaModelCard[]>(() => {
+  const limit = 8
+  if (activePlatform.value !== 'all') {
+    return allPlazaModels.value
+      .filter((item) => item.platform === activePlatform.value)
+      .slice(0, limit)
+  }
+
+  const bucketOrder: Array<PlazaModelCard['platform']> = ['anthropic', 'openai', 'gemini', 'other']
+  const buckets = new Map<PlazaModelCard['platform'], PlazaModelCard[]>(
+    bucketOrder.map((key) => [key, []]),
+  )
+  for (const card of allPlazaModels.value) {
+    buckets.get(card.platform)?.push(card)
+  }
+
+  const interleaved: PlazaModelCard[] = []
+  let round = 0
+  while (interleaved.length < limit) {
+    let addedInRound = false
+    for (const key of bucketOrder) {
+      const candidate = buckets.get(key)?.[round]
+      if (candidate) {
+        interleaved.push(candidate)
+        addedInRound = true
+        if (interleaved.length >= limit) {
+          break
+        }
+      }
+    }
+    if (!addedInRound) {
+      break
+    }
+    round += 1
+  }
+  return interleaved
+})
+
+// Copyright year snapshot and footer columns preserve configured operator copy and fallback quick links.
+const currentYear = computed(() => new Date().getFullYear())
 const footerTextLines = computed<string[]>(() => {
   const raw = appStore.cachedPublicSettings?.footer_text || ''
   return raw
@@ -825,7 +942,6 @@ const footerTextLines = computed<string[]>(() => {
     .map((line) => line.trim())
     .filter(Boolean)
 })
-
 const footerColumns = computed(() => {
   const configured = (appStore.cachedPublicSettings?.footer_links || [])
     .filter((group) => group.title && Array.isArray(group.links) && group.links.length > 0)
@@ -835,15 +951,14 @@ const footerColumns = computed(() => {
     }))
     .filter((group) => group.links.length > 0)
 
-  // A usable configured group replaces the built-in quick-link column; incomplete
-  // groups and links are filtered before this decision uses their remaining count.
+  // Configured link columns replace the built-in quick-link fallback once at least one valid column exists.
   if (configured.length > 0) {
     return configured
   }
 
   const quickLinks: Array<{
     label: string // Translated quick-link label.
-    url: string // Internal or filtered documentation URL.
+    url: string // Internal route or sanitized documentation URL.
   }> = [
     { label: t('home.nav.models'), url: '/models' },
     { label: t('keyUsage.title'), url: '/key-usage' },
@@ -851,517 +966,123 @@ const footerColumns = computed(() => {
   if (docUrl.value) {
     quickLinks.push({ label: t('home.docs'), url: docUrl.value })
   }
-
   return [{ title: t('home.footer.quickLinks'), links: quickLinks }]
 })
 
-// Marketplace and aggregate statistics keep independent loading/error states so
-// one failed read can clear its content without discarding the other's result.
-const marketplaceGroups = ref<MarketplaceGroup[]>([])
-const homeStats = ref<MarketplaceStats | null>(null)
-const homeMarketplaceLoading = ref(true)
-const homeStatsLoading = ref(true)
-const homeMarketplaceError = ref(false)
-const homeStatsError = ref(false)
-// The marketplace action cycles through loaded provider brands using one tracked
-// interval and a bounded display index; empty lists use the template fallback icon.
-const homeMarketplaceButtonIconIndex = ref(0)
-let homeMarketplaceButtonIconTimer: number | null = null
-// Statistic values, started keys, and active frame handles coordinate one initial
-// count-up per key; teardown cancels frames still present in the handle map.
-const homeAnimatedStats = ref<Record<HomeStatsKey, number>>({
-  'today-tokens': 0,
-  'total-tokens': 0,
-  'total-users': 0,
-  'supported-models': 0,
-})
-const homeAnimatedStatKeys = new Set<HomeStatsKey>()
-const homeStatAnimationFrames = new Map<HomeStatsKey, number>()
-const homeStatAnimationDurationMs = 3200
-
-// homeProviderCloudRows arranges the gateway marks in staggered rows. Warm and
-// neutral marks separate the blue icons within each row and across adjacent rows.
-const homeProviderCloudRows = [
-  ['Meta', 'Mistral', 'DeepSeek', 'MiniMax', 'Baidu'],
-  ['Cloudflare', 'OpenRouter', 'Moonshot', 'Xiaomi'],
-  ['Tencent', 'OpenAI', 'Perplexity', 'Google', 'Dify'],
-  ['Alibaba', 'TypeSafe', 'Coze', 'OpenCode'],
-  ['Doubao', 'xAI', 'Zhipu', 'Anthropic', 'iFlytek'],
-]
-
-// homeRouteLabel and homeRouteProviderBrands set the model label and the
-// left-to-right provider order in the routing illustration.
-const homeRouteLabel = 'GPT-6 Astra'
-const homeRouteProviderBrands = ['Google', 'OpenAI', 'Anthropic']
-
-// totalModelCount counts model entries across groups, including aliases repeated
-// in separate groups; it supplies both the summary and supported-model animation target.
-const totalModelCount = computed(() =>
-  marketplaceGroups.value.reduce((total, group) => total + group.models.length, 0),
-)
-
-// homeFeaturedModelIds reads the configured display order from public settings;
-// an absent or non-array value leaves the page using provider-category cards.
-const homeFeaturedModelIds = computed<string[]>(() => {
-  const configured = appStore.cachedPublicSettings?.home_featured_models
-  return Array.isArray(configured) ? configured : []
-})
-
-// featuredModels resolves configured aliases in order and takes the first matching
-// marketplace group for each alias. Unresolved identifiers contribute no featured card.
-const featuredModels = computed<HomeFeaturedModel[]>(() => {
-  const resolved: HomeFeaturedModel[] = []
-  for (const modelId of homeFeaturedModelIds.value) {
-    for (const group of marketplaceGroups.value) {
-      const model = group.models.find((item) => item.id === modelId)
-      if (model) {
-        resolved.push({
-          model,
-          author: modelAuthor(model.id),
-          discountOff: formatFeaturedDiscountOff(group.official_price_ratio),
-        })
-        break
-      }
-    }
+// classifyModelPlatform assigns a marketplace model to a provider filter bucket using its
+// model ID prefix first, then the serving group's resolved brand key.
+function classifyModelPlatform(
+  modelId: string,
+  groupBrandSource: string,
+): PlazaModelCard['platform'] {
+  const normalizedId = modelId.slice(modelId.lastIndexOf('/') + 1).toLowerCase()
+  if (normalizedId.startsWith('claude')) {
+    return 'anthropic'
   }
-  return resolved
-})
-
-// Animation targets remain null during their owning load and normalize invalid
-// values afterward; the watcher starts each valid key only once per mounted page.
-const homeStatAnimationTargets = computed<Record<HomeStatsKey, number | null>>(() => ({
-  'today-tokens': homeStatsLoading.value
-    ? null
-    : normalizedHomeStatTarget(homeStats.value?.today_tokens),
-  'total-tokens': homeStatsLoading.value
-    ? null
-    : normalizedHomeStatTarget(homeStats.value?.total_tokens),
-  'total-users': homeStatsLoading.value
-    ? null
-    : normalizedHomeStatTarget(homeStats.value?.total_users),
-  'supported-models': homeMarketplaceLoading.value
-    ? null
-    : normalizedHomeStatTarget(totalModelCount.value),
-}))
-
-// supportedProviders groups nonempty marketplace records by resolved brand category.
-// It preserves the smallest positive official ratio and earliest configured position,
-// then applies category priority before group ordering for the resulting public cards.
-const supportedProviders = computed<HomeProviderSummary[]>(() => {
-  const summaries = new Map<string, HomeProviderSummary>()
-  const sortedGroups = [...marketplaceGroups.value].sort((left, right) => {
-    const sortDiff = (left.sort_order ?? 0) - (right.sort_order ?? 0)
-    if (sortDiff !== 0) {
-      return sortDiff
-    }
-    return left.id - right.id
-  })
-
-  sortedGroups.forEach((group, index) => {
-    const modelCount = group.models.length
-    if (modelCount === 0) {
-      return
-    }
-
-    const category = homeProviderCategory(group)
-    const existing = summaries.get(category.key)
-    const ratio = validOfficialPriceRatio(group.official_price_ratio)
-    if (!existing) {
-      summaries.set(category.key, {
-        ...category,
-        modelCount,
-        groupCount: 1,
-        officialPriceRatio: ratio ?? undefined,
-        sortOrder: group.sort_order ?? 0,
-        firstIndex: index,
-      })
-      return
-    }
-
-    existing.modelCount += modelCount
-    existing.groupCount += 1
-    existing.sortOrder = Math.min(existing.sortOrder, group.sort_order ?? 0)
-    existing.firstIndex = Math.min(existing.firstIndex, index)
-    if (ratio && (!existing.officialPriceRatio || ratio < existing.officialPriceRatio)) {
-      existing.officialPriceRatio = ratio
-    }
-  })
-
-  return [...summaries.values()].sort((left, right) => {
-    const priorityDiff = homeProviderPriority(left.key) - homeProviderPriority(right.key)
-    if (priorityDiff !== 0) {
-      return priorityDiff
-    }
-    const sortDiff = left.sortOrder - right.sortOrder
-    if (sortDiff !== 0) {
-      return sortDiff
-    }
-    return left.firstIndex - right.firstIndex
-  })
-})
-
-// Statistic cards combine translated captions and animated values with their
-// existing icon metadata, using whole-number formatting for users and supported model entries.
-const homeStatsCards = computed<HomeStatsCard[]>(() => [
-  {
-    key: 'today-tokens',
-    label: t('home.stats.todayTokens'),
-    value: formatAnimatedHomeStat(
-      'today-tokens',
-      homeStatAnimationTargets.value['today-tokens'],
-      homeStatsLoading.value,
-    ),
-    icon: 'bolt',
-    iconWrapClass: 'bg-sky-100 dark:bg-sky-500/15',
-    iconClass: 'text-sky-600 dark:text-sky-300',
-  },
-  {
-    key: 'total-tokens',
-    label: t('home.stats.totalTokens'),
-    value: formatAnimatedHomeStat(
-      'total-tokens',
-      homeStatAnimationTargets.value['total-tokens'],
-      homeStatsLoading.value,
-    ),
-    icon: 'database',
-    iconWrapClass: 'bg-emerald-100 dark:bg-emerald-500/15',
-    iconClass: 'text-emerald-600 dark:text-emerald-300',
-  },
-  {
-    key: 'total-users',
-    label: t('home.stats.totalUsers'),
-    value: formatAnimatedHomeStat(
-      'total-users',
-      homeStatAnimationTargets.value['total-users'],
-      homeStatsLoading.value,
-      'number',
-    ),
-    icon: 'users',
-    iconWrapClass: 'bg-violet-100 dark:bg-violet-500/15',
-    iconClass: 'text-violet-600 dark:text-violet-300',
-  },
-  {
-    key: 'supported-models',
-    label: t('home.stats.supportedModels'),
-    value: formatAnimatedHomeStat(
-      'supported-models',
-      homeStatAnimationTargets.value['supported-models'],
-      homeMarketplaceLoading.value,
-      'number',
-    ),
-    icon: 'grid',
-    iconWrapClass: 'bg-primary-100 dark:bg-primary-500/15',
-    iconClass: 'text-primary-600 dark:text-primary-300',
-  },
-])
-
-// The marketplace action rotates through the provider categories present in the catalog.
-const homeMarketplaceButtonBrands = computed(() =>
-  supportedProviders.value.map((provider) => provider.iconBrand),
-)
-
-const homeMarketplaceButtonBrand = computed(() => {
-  const brands = homeMarketplaceButtonBrands.value
-  if (brands.length === 0) {
-    return ''
+  if (/^(?:gpt|chatgpt|codex|dall-e|sora|whisper|o[134])(?:[-_.]|$)/.test(normalizedId)) {
+    return 'openai'
   }
-  return brands[homeMarketplaceButtonIconIndex.value % brands.length]
-})
-
-// homeSteps translates the signup, balance top-up, and API key instructions in
-// order and pairs each step with the icon used in its illustration.
-const homeSteps = computed<HomeStep[]>(() => [
-  {
-    key: 'signup',
-    index: 1,
-    title: t('home.steps.signup.title'),
-    description: t('home.steps.signup.description'),
-    icon: 'user',
-    illustrationLineWidths: ['w-6', 'w-12'],
-  },
-  {
-    key: 'recharge',
-    index: 2,
-    title: t('home.steps.recharge.title'),
-    description: t('home.steps.recharge.description'),
-    icon: 'creditCard',
-    illustrationLineWidths: ['w-6', 'w-6', 'w-6', 'w-6'],
-  },
-  {
-    key: 'api-key',
-    index: 3,
-    title: t('home.steps.apiKey.title'),
-    description: t('home.steps.apiKey.description'),
-    icon: 'key',
-    illustrationLineWidths: [],
-  },
-])
-
-// homeRechargeExamples supplies fixed dates and amounts for the homepage recharge
-// illustration. These examples never read the current user's payment history.
-const homeRechargeExamples = [
-  { date: '2025-04-01', amount: '$99' },
-  { date: '2025-03-30', amount: '$10' },
-]
-
-// homeProviderCategory chooses an explicit display brand before the trimmed group name.
-// Known brands use the shared category mapping. Unknown brands retain their selected
-// label and derive a filter key without discarding the group's visible identity.
-function homeProviderCategory(group: MarketplaceGroup): HomeProviderCategory {
-  const brandSource = group.display_brand?.trim() || group.name.trim()
-  const brandKey = resolveProviderBrandKey(brandSource)
-  if (brandKey && brandKey !== 'unknown') {
-    return homeProviderCategoryFromBrand(brandKey, brandSource)
+  if (/^(?:gemini|gemma|imagen|veo)/.test(normalizedId)) {
+    return 'gemini'
   }
-
-  const fallbackLabel = brandSource
-  return {
-    key: providerBrandFilterKey(fallbackLabel),
-    label: fallbackLabel,
-    iconBrand: fallbackLabel,
+  const brandKey = resolveProviderBrandKey(groupBrandSource)
+  if (brandKey === 'anthropic' || brandKey === 'openai') {
+    return brandKey
   }
+  if (brandKey === 'google') {
+    return 'gemini'
+  }
+  return 'other'
 }
 
-// homeProviderCategoryFromBrand maps core provider brands to localized home categories.
-// Other recognized brands retain the shared display name and brand key, allowing
-// the same aggregation path to cover providers outside the three core categories.
-function homeProviderCategoryFromBrand(brandKey: string, source: string): HomeProviderCategory {
-  switch (brandKey) {
-    case 'anthropic':
-      return { key: 'claude', label: t('home.providers.claude'), iconBrand: 'Claude' }
-    case 'openai':
-      return { key: 'gpt', label: t('home.providers.gpt'), iconBrand: 'OpenAI' }
-    case 'google':
-      return { key: 'gemini', label: t('home.providers.gemini'), iconBrand: 'Gemini' }
-    default: {
-      const label = providerBrandDisplayName(source)
-      return { key: brandKey || providerBrandFilterKey(source), label, iconBrand: label }
-    }
-  }
-}
-
-// homeProviderPriority ranks preferred categories before all remaining provider identities.
-function homeProviderPriority(key: string): number {
-  const priorities = ['claude', 'gpt', 'deepseek', 'gemini', 'antigravity']
-  const index = priorities.indexOf(key)
-  return index === -1 ? priorities.length : index
-}
-
-// validOfficialPriceRatio returns a finite positive ratio for official-price comparisons.
-// Missing, nonnumeric, nonfinite, and nonpositive values return null, allowing
-// provider summaries and featured cards to omit unusable comparisons.
-function validOfficialPriceRatio(value?: number): number | null {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
-}
-
-// formatOfficialPriceRatio translates the ratio expressed on the existing ten-point scale.
-function formatOfficialPriceRatio(ratio: number): string {
-  const discount = new Intl.NumberFormat(undefined, {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(ratio * 10)
-
-  return t('marketplace.officialPriceDiscount', { discount })
-}
-
-// formatFeaturedDiscountOff formats savings only for a positive ratio below one.
-// Invalid or undiscounted comparisons return null so the card can show a placeholder.
-// Percentage formatting uses the active interface locale and one fractional digit.
-function formatFeaturedDiscountOff(ratio?: number): string | null {
-  const valid = validOfficialPriceRatio(ratio)
-  if (valid === null || valid >= 1) {
+// formatRateMultiplier formats a positive billing multiplier unless the group hides rate badges.
+// Nonfinite, nonpositive, and hidden values return null so the card omits the badge.
+function formatRateMultiplier(multiplier?: number, hidden?: boolean): string | null {
+  if (hidden || typeof multiplier !== 'number' || !Number.isFinite(multiplier) || multiplier <= 0) {
     return null
   }
-  return new Intl.NumberFormat(numberLocale.value, {
-    style: 'percent',
-    maximumFractionDigits: 1,
-  }).format(1 - valid)
+  const normalized = Number(multiplier.toFixed(3))
+  return `${normalized}x`
 }
 
-// formatAnimatedHomeStat formats the current animated value for a prepared target.
-// Loading and invalid targets produce distinct placeholders. Available targets use
-// compact or whole-number output and retain the existing trailing plus marker.
-function formatAnimatedHomeStat(
-  key: HomeStatsKey,
-  target: number | null,
-  loading: boolean,
-  format: HomeStatFormat = 'compact',
-): string {
-  if (loading) {
-    return '...'
+// formatPerMillionPrice converts a per-token price into a compact per-million-token display label.
+function formatPerMillionPrice(perToken: number, symbol: string): string {
+  // Token pricing scales unit token rates by one million for readable public quotes.
+  const perMillion = perToken * 1_000_000
+  if (perMillion === 0) {
+    return `${symbol}0`
   }
-  if (target === null) {
-    return '-'
+  const digits = perMillion >= 1 ? 2 : 3
+  return `${symbol}${perMillion.toFixed(digits)}`
+}
+
+// formatModelPricePair builds the two footer labels for a model card based on its billing mode
+// and available quote status, falling back to capability labels for non-token models.
+function formatModelPricePair(model: MarketplaceModel, symbol: string): [string, string] {
+  const pricing = model.pricing
+  if (
+    pricing?.pricing_mode === 'token' &&
+    pricing.price_status === 'priced' &&
+    typeof pricing.input_price_per_token === 'number' &&
+    typeof pricing.output_price_per_token === 'number'
+  ) {
+    return [
+      t('home.spatial.inputPrice', {
+        price: formatPerMillionPrice(pricing.input_price_per_token, symbol),
+      }),
+      t('home.spatial.outputPrice', {
+        price: formatPerMillionPrice(pricing.output_price_per_token, symbol),
+      }),
+    ]
   }
-
-  const value = homeAnimatedStats.value[key]
-  const formatted =
-    format === 'compact' ? formatAnimatedCompactNumber(value, target) : formatWholeNumber(value)
-  return `${formatted}+`
-}
-
-// formatMarketplaceStat formats a marketplace count using the active number locale.
-// While the marketplace request is loading, it returns the three-dot placeholder
-// regardless of the supplied count.
-function formatMarketplaceStat(value: number): string {
-  if (homeMarketplaceLoading.value) {
-    return '...'
+  if (pricing?.pricing_mode === 'image') {
+    return [t('home.spatial.imageBilling'), t('home.spatial.usageBased')]
   }
-  return new Intl.NumberFormat(numberLocale.value).format(value)
-}
-
-// formatAnimatedCompactNumber formats an animation value using its target's compact
-// suffix and precision. The caller supplies the final target alongside the current
-// frame value so crossing a compact-number threshold does not change the suffix
-// during the count-up. A target containing a compact suffix delegates scaling to
-// scaleCompactValue; otherwise the frame value stays unscaled. Fractional digits
-// appear only when that compact target has a fractional part, keeping the displayed
-// precision consistent throughout the animation.
-function formatAnimatedCompactNumber(value: number, target: number): string {
-  const targetParts = new Intl.NumberFormat(numberLocale.value, {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).formatToParts(target)
-  const compactPart = targetParts.find((part) => part.type === 'compact')?.value ?? ''
-  const scaledValue = compactPart ? scaleCompactValue(value, target) : value
-  const decimalDigits = compactPart && targetParts.some((part) => part.type === 'fraction') ? 1 : 0
-  const numberText = new Intl.NumberFormat(numberLocale.value, {
-    minimumFractionDigits: decimalDigits,
-    maximumFractionDigits: decimalDigits,
-    useGrouping: false,
-  }).format(scaledValue)
-
-  return `${numberText}${compactPart}`
-}
-
-// scaleCompactValue derives a scale from the target's compact numeric parts.
-// The existing conversion uses Number on concatenated locale parts. Nonfinite or
-// nonpositive parsed targets return the original value instead of applying a scale.
-function scaleCompactValue(value: number, target: number): number {
-  const compactTargetNumber = Number(
-    new Intl.NumberFormat(numberLocale.value, {
-      notation: 'compact',
-      maximumFractionDigits: 1,
-    })
-      .formatToParts(target)
-      .filter(
-        (part) => part.type === 'integer' || part.type === 'decimal' || part.type === 'fraction',
-      )
-      .map((part) => part.value)
-      .join(''),
-  )
-  if (!Number.isFinite(compactTargetNumber) || compactTargetNumber <= 0) {
-    return value
+  if (pricing?.pricing_mode === 'video') {
+    return [t('home.spatial.videoBilling'), t('home.spatial.usageBased')]
   }
-
-  return value / (target / compactTargetNumber)
+  return [t('home.providers.supported'), t('home.spatial.usageBased')]
 }
 
-// formatWholeNumber rounds the animated value and formats it without grouping separators.
-function formatWholeNumber(value: number): string {
-  return new Intl.NumberFormat(numberLocale.value, {
-    maximumFractionDigits: 0,
-    useGrouping: false,
-  }).format(Math.round(value))
-}
-
-// normalizedHomeStatTarget converts finite values into nonnegative animation targets.
-// Negative numbers become zero; missing, nonnumeric, and nonfinite values return
-// null so their counters retain the existing unavailable-value display.
-function normalizedHomeStatTarget(value?: number): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : null
-}
-
-// startHomeStatAnimation starts or replaces the tracked count-up for one statistic.
-// The key is marked started before any frame is scheduled, and a previous frame
-// for that key is cancelled. Reduced-motion preferences and a zero target publish
-// the final value immediately without creating another animation-frame handle.
-//
-// Otherwise each frame applies the configured easing from zero toward the captured
-// target and replaces its own map entry while more frames are needed. Completion
-// publishes the exact target and removes that entry. The target watcher admits
-// only keys that have not started, and component teardown cancels the remaining
-// registered handles without resetting the started-key set.
-function startHomeStatAnimation(key: HomeStatsKey, target: number) {
-  homeAnimatedStatKeys.add(key)
-  if (homeStatAnimationFrames.has(key)) {
-    cancelAnimationFrame(homeStatAnimationFrames.get(key)!)
-    homeStatAnimationFrames.delete(key)
-  }
-
-  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-  if (reduceMotion || target === 0) {
-    homeAnimatedStats.value = { ...homeAnimatedStats.value, [key]: target }
+// copyConsoleCode writes the active code snippet to the browser clipboard and briefly shows
+// confirmation feedback. Clipboard rejections are suppressed because copying is optional.
+async function copyConsoleCode() {
+  if (typeof navigator === 'undefined' || !navigator.clipboard) {
     return
   }
-
-  const startTime = performance.now()
-  // tick updates one statistic against the captured start time and target.
-  // It records the next frame handle until progress reaches one, then publishes
-  // the exact target and removes its handle from teardown ownership.
-  const tick = (now: number) => {
-    const progress = Math.min((now - startTime) / homeStatAnimationDurationMs, 1)
-    // Quartic easing advances quickly at first and slows near the target,
-    // while the shared duration keeps all admitted statistics on the same timing scale.
-    const easedProgress = 1 - Math.pow(1 - progress, 4)
-    homeAnimatedStats.value = {
-      ...homeAnimatedStats.value,
-      [key]: target * easedProgress,
+  try {
+    await navigator.clipboard.writeText(activeConsoleSnippet.value)
+    codeCopied.value = true
+    if (copyFeedbackTimer) {
+      window.clearTimeout(copyFeedbackTimer)
     }
-
-    if (progress < 1) {
-      homeStatAnimationFrames.set(key, requestAnimationFrame(tick))
-      return
-    }
-
-    homeAnimatedStats.value = { ...homeAnimatedStats.value, [key]: target }
-    homeStatAnimationFrames.delete(key)
+    copyFeedbackTimer = window.setTimeout(() => {
+      codeCopied.value = false
+      copyFeedbackTimer = null
+    }, 1800)
+  } catch {
+    // Ignore clipboard permission failures so restricted browser contexts remain unaffected.
+    codeCopied.value = false
   }
-
-  homeStatAnimationFrames.set(key, requestAnimationFrame(tick))
 }
 
-// Admit each statistic once when its first valid target arrives; later target
-// changes retain the existing started-key behavior instead of restarting its count-up.
-watch(
-  homeStatAnimationTargets,
-  (targets) => {
-    const statEntries = Object.entries(targets) as Array<[HomeStatsKey, number | null]>
-    statEntries.forEach(([key, target]) => {
-      if (target === null || homeAnimatedStatKeys.has(key)) {
-        return
-      }
-      startHomeStatAnimation(key, target)
-    })
-  },
-  { immediate: true },
-)
-
-// Keep the rotating action index valid as available brands change, resetting it
-// when no catalog brands remain and otherwise reducing it to the current list length.
-watch(
-  homeMarketplaceButtonBrands,
-  (brands) => {
-    if (brands.length === 0) {
-      homeMarketplaceButtonIconIndex.value = 0
-      return
-    }
-    homeMarketplaceButtonIconIndex.value %= brands.length
-  },
-  { immediate: true },
-)
-
-// providerIconWrapClass applies the home-specific Antigravity palette before shared brand styling.
-function providerIconWrapClass(provider: Pick<HomeProviderSummary, 'key' | 'iconBrand'>): string {
-  if (provider.key === 'antigravity') {
-    return 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:ring-rose-400/30'
+// syncLocaleFromQuery applies a supported lang query parameter to the active interface locale.
+// Invalid or unchanged query values return without triggering a locale switch or settings reload.
+async function syncLocaleFromQuery(rawLang: unknown) {
+  const value = Array.isArray(rawLang) ? rawLang[0] : rawLang
+  if (typeof value !== 'string') {
+    return
   }
-  return resolveProviderBrand(provider.iconBrand).iconWrapClass
+  const target = normalizeLocale(value)
+  if (!target || target === locale.value) {
+    return
+  }
+  await setLocale(target, false)
+  await appStore.fetchPublicSettings(true)
 }
 
-// fetchHomeMarketplace replaces public groups and reports its own loading outcome.
-// Failure clears the previous groups and exposes the unavailable state. Concurrent
-// calls retain completion-order publication without a generation guard or cancellation signal.
+// fetchHomeMarketplace loads public model groups for the model plaza preview.
+// Failures clear stale groups and expose the unavailable message without blocking other sections.
 async function fetchHomeMarketplace() {
   homeMarketplaceLoading.value = true
   homeMarketplaceError.value = false
@@ -1369,8 +1090,7 @@ async function fetchHomeMarketplace() {
   try {
     marketplaceGroups.value = await getMarketplaceModels()
   } catch (error) {
-    // Clear stale groups and mark this source unavailable so provider cards and
-    // model totals reflect the failed refresh while independently loaded statistics remain.
+    // Clear stale groups and mark the catalog unavailable when the public request fails.
     console.error('Failed to load home marketplace models:', error)
     marketplaceGroups.value = []
     homeMarketplaceError.value = true
@@ -1379,114 +1099,84 @@ async function fetchHomeMarketplace() {
   }
 }
 
-// fetchHomeStats loads aggregate public counters independently from marketplace groups.
-// Failure clears the prior statistics and marks their unavailable state. The
-// loading flag is released by each request's completion without coordinating overlapping calls.
-async function fetchHomeStats() {
-  homeStatsLoading.value = true
-  homeStatsError.value = false
+// Watch query-based language links so external or custom-HTML language links switch locale live.
+watch(
+  () => motionRoute?.query?.lang,
+  (rawLang) => {
+    void syncLocaleFromQuery(rawLang)
+  },
+)
 
-  try {
-    homeStats.value = await getMarketplaceStats()
-  } catch (error) {
-    // Clear stale totals and mark statistics unavailable so the cards show their
-    // error state while a successful marketplace response can still populate provider data.
-    console.error('Failed to load home marketplace stats:', error)
-    homeStats.value = null
-    homeStatsError.value = true
-  } finally {
-    homeStatsLoading.value = false
-  }
-}
-
-// Start the tracked icon rotation before awaiting public settings, then request
-// both default-page data sources together only when custom home content is absent.
+// Initialize auth, optional query-driven locale, public settings, and default marketplace catalog.
 onMounted(async () => {
   authStore.checkAuth()
-  homeMarketplaceButtonIconTimer = window.setInterval(() => {
-    if (homeMarketplaceButtonBrands.value.length <= 1) {
-      return
-    }
-    homeMarketplaceButtonIconIndex.value += 1
-  }, 1800)
+  await syncLocaleFromQuery(motionRoute?.query?.lang)
 
   if (!appStore.publicSettingsLoaded) {
     try {
       await appStore.fetchPublicSettings()
     } catch (error) {
-      // Continue with the settings already available after reporting the failed
-      // refresh, allowing the default page's independent data requests to proceed.
+      // Continue with available settings after logging the failed refresh so the page still renders.
       console.error('Failed to load public settings:', error)
     }
   }
 
   if (!homeContent.value) {
-    await Promise.all([fetchHomeMarketplace(), fetchHomeStats()])
+    await fetchHomeMarketplace()
   }
 })
 
-// Cancel every tracked count-up frame and the icon interval using their current
-// handles; API requests retain their independent completion behavior after teardown.
+// Clear any active copy-confirmation timeout when the landing page unmounts.
 onUnmounted(() => {
-  homeStatAnimationFrames.forEach((frameId) => cancelAnimationFrame(frameId))
-  homeStatAnimationFrames.clear()
-  if (homeMarketplaceButtonIconTimer) {
-    window.clearInterval(homeMarketplaceButtonIconTimer)
-    homeMarketplaceButtonIconTimer = null
+  if (copyFeedbackTimer) {
+    window.clearTimeout(copyFeedbackTimer)
+    copyFeedbackTimer = null
   }
 })
-// Locale refresh reloads public model descriptions through the shared subscription;
-// this callback retains its existing independence from the custom-home-content decision.
-useLocaleRefresh(fetchHomeMarketplace)
+
+// Locale switches refresh localized public settings and public marketplace records together.
+useLocaleRefresh(async () => {
+  await appStore.fetchPublicSettings(true)
+  if (!homeContent.value) {
+    await fetchHomeMarketplace()
+  }
+})
 </script>
 
 <style scoped>
-/* Keep wrapped modality badges aligned with the left column's label. */
-.home-featured-modalities {
-  justify-content: flex-start;
+/* Highlight gradient on the second hero headline line. */
+.home-hero-gradient {
+  background: linear-gradient(90deg, #0071e3 0%, #5e5ce6 52%, #ec4899 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
-/* The recharge rows, key samples, and their placeholder strokes share the
-   reference illustration's tighter corners within this section. */
-.home-step-sample,
-.home-step-lines::before,
-.home-step-lines::after {
-  /* check-ui-allow: The 4px radius matches the homepage illustration reference. */
-  border-radius: 4px;
+/* Soft iridescent halo positioned behind the interactive console stage. */
+.home-prism-aura {
+  position: absolute;
+  inset: -14px;
+  border-radius: var(--radius-dialog);
+  background: conic-gradient(
+    from 120deg at 50% 50%,
+    rgba(0, 113, 227, 0.36),
+    rgba(94, 92, 230, 0.34),
+    rgba(236, 72, 153, 0.28),
+    rgba(16, 185, 129, 0.24),
+    rgba(0, 113, 227, 0.36)
+  );
+  filter: blur(44px);
 }
 
-.home-step-lines::before {
-  @apply h-1 bg-gray-950/20 content-[''] dark:bg-dark-50/20;
-}
-
-.home-step-lines::after {
-  @apply h-0.5 bg-gray-950/[0.08] content-[''] dark:bg-dark-50/[0.08];
-}
-
-/* Stretch the native link over the illustration and draw its focus ring inside
-   the clipped card. The text remains the link's accessible label. */
-.home-feature-link::after {
-  @apply absolute inset-0 z-20 content-[''];
-}
-
-.home-feature-link:focus-visible::after {
-  @apply ring-2 ring-inset ring-primary-600 dark:ring-primary-500;
-}
-
-.home-marketplace-icon-enter-active,
-.home-marketplace-icon-leave-active {
-  transition:
-    opacity var(--motion-layout) var(--motion-ease),
-    transform var(--motion-layout) var(--motion-ease);
-}
-
-.home-marketplace-icon-enter-from {
-  opacity: 0;
-  transform: translateY(-70%);
-}
-
-.home-marketplace-icon-leave-to {
-  opacity: 0;
-  transform: translateY(70%);
+/* Ambient top-right accent glow inside the dark protocol gateway Bento card. */
+.home-bento-glow {
+  position: absolute;
+  top: -80px;
+  right: -80px;
+  width: 240px;
+  height: 240px;
+  border-radius: 9999px;
+  background: rgba(0, 113, 227, 0.24);
+  filter: blur(56px);
 }
 </style>
