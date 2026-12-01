@@ -454,11 +454,12 @@ func usageRankingQueryParts(sortBy usage.UsageRankingSortBy) (eligibility, order
 // failed multidimensional analytics causes a complete raw query, with failures
 // warning through the shared limiter.
 //
-// Raw rows group by billing_user_id with historical user_id recovery. Positive
-// eligibility follows the selected metric, and window sums compute totals before
-// LIMIT, so totals cover every eligible payer. Current identity supplies
-// username or masked-email display, while only ranked entries are returned to
-// the caller.
+// Raw rows keep user-attributed requests with a non-null payer and group by
+// billing_user_id with historical user_id recovery, excluding background probe
+// records that have no user. Positive eligibility follows the selected metric,
+// and window sums compute totals before LIMIT, so totals cover every eligible
+// payer. Current identity supplies username or masked-email display, while only
+// ranked entries are returned to the caller.
 func (r *Store) GetUsageRanking(ctx context.Context, startTime, endTime time.Time, limit int, sortBy usage.UsageRankingSortBy) (result *UsageRankingResponse, err error) {
 	if limit <= 0 {
 		limit = usage.DefaultUsageRankingLimit
@@ -485,7 +486,9 @@ func (r *Store) GetUsageRanking(ctx context.Context, startTime, endTime time.Tim
 				COALESCE(SUM(u.actual_cost), 0) as actual_cost
 			FROM usage_logs u
 			WHERE u.created_at >= $1 AND u.created_at < $2
-			-- 排行按付款主体归属，团队成员使用团队 Key 时计入团队 Owner。
+				AND u.request_source = 'user'
+				AND COALESCE(u.billing_user_id, u.user_id) IS NOT NULL
+			-- Attribute rankings to the billing payer so team-key usage rolls up to the team owner.
 			GROUP BY COALESCE(u.billing_user_id, u.user_id)
 			HAVING %s
 		),
