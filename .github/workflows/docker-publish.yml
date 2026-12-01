@@ -1,0 +1,100 @@
+# docker-publish.yml builds and pushes multi-architecture TokenRouter Docker
+# images to GitHub Container Registry whenever main receives code changes or
+# when triggered manually. It uses the repository Dockerfile so frontend assets
+# and backend binaries compile natively on the runner host before packaging
+# linux/amd64 and linux/arm64 runtime layers, and attaches OCI source metadata
+# so GHCR associates the package with the current repository.
+name: Docker Publish
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.agents/**'
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: 'Target platforms (comma-separated, e.g. linux/amd64,linux/arm64)'
+        required: false
+        type: string
+        default: 'linux/amd64,linux/arm64'
+      tag:
+        description: 'Optional extra image tag (e.g. v0.8.2)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  packages: write
+
+# Cancel superseded image builds on rapid pushes to the same branch.
+concurrency:
+  group: docker-publish-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve image metadata
+        id: meta
+        env:
+          REPO_OWNER: ${{ github.repository_owner }}
+          EXTRA_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          OWNER_LOWER=$(echo "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          IMAGE="ghcr.io/${OWNER_LOWER}/tokenrouter"
+
+          {
+            echo "image=${IMAGE}"
+            echo "build_date=${BUILD_DATE}"
+            echo "tags<<EOF"
+            echo "${IMAGE}:latest"
+            echo "${IMAGE}:sha-${SHORT_SHA}"
+            if [ -n "$EXTRA_TAG" ]; then
+              echo "${IMAGE}:${EXTRA_TAG}"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: ${{ github.event.inputs.platforms || 'linux/amd64,linux/arm64' }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ steps.meta.outputs.build_date }}
+          build-args: |
+            COMMIT=${{ github.sha }}
+            DATE=${{ steps.meta.outputs.build_date }}
+            GOPROXY=https://proxy.golang.org,direct
+            GOSUMDB=sum.golang.org
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

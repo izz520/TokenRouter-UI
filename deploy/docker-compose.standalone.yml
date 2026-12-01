@@ -14,7 +14,7 @@
 
 services:
   tokenrouter:
-    image: ghcr.io/tokenflux/tokenrouter:latest
+    image: ${TOKENROUTER_IMAGE:-ghcr.io/izz520/tokenrouter:latest}
     # Refresh latest before recreation so an in-container update is not
     # replaced by an older locally cached image.
     pull_policy: always
