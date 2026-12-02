@@ -1,16 +1,16 @@
 import { identiconDataUri } from '../identicon'
 
 /**
- * identicon.spec.ts tests deterministic seeded avatar data and SVG geometry.
- * Normalization and empty seeds receive dedicated cases, while a sample set
- * checks variation and parsed foreground cells verify the seven-column pattern
- * mirrors around its center.
+ * identicon.spec.ts tests deterministic Beam geometric face avatar data URIs and
+ * their SVG structure. Normalization and empty seeds receive dedicated cases, while a
+ * sample set verifies variation, facial geometry primitives, and coverage across both
+ * circular/squircle face shapes and smile variants.
  */
 
 /**
- * decodeSvg removes the SVG data-URI prefix and decodes its markup. The test passes
- * generator output so assertions can inspect the view box and foreground rectangles
- * directly.
+ * decodeSvg removes the SVG data-URI prefix and decodes its markup. Tests pass
+ * generator output so assertions can inspect the viewBox, face container, eyes, and
+ * mouth path directly.
  */
 function decodeSvg(dataUri: string): string {
   return decodeURIComponent(dataUri.replace(/^data:image\/svg\+xml,/, ''))
@@ -63,35 +63,34 @@ describe('identiconDataUri', () => {
   })
 
   /**
-   * A generated avatar is decoded from its SVG data URI. Its markup declares a
-   * seven-by-seven view box and crisp-edge rendering for the pixel grid.
+   * A generated avatar is decoded from its SVG data URI. Its markup declares an
+   * 80x80 viewBox, a backdrop rectangle, a 64x64 face shape, two pill eyes, and a
+   * mouth path without SVG filters.
    */
-  it('输出为 7x7 网格的 SVG data URI', () => {
+  it('输出为 80x80 Beam 几何表情 SVG data URI', () => {
     const dataUri = identiconDataUri('alice@example.com')
     expect(dataUri.startsWith('data:image/svg+xml,')).toBe(true)
     const svg = decodeSvg(dataUri)
-    expect(svg).toContain('viewBox="0 0 7 7"')
-    expect(svg).toContain('shape-rendering="crispEdges"')
+    expect(svg).toContain('viewBox="0 0 80 80"')
+    expect(svg).toContain('width="64" height="64"')
+    expect(svg.match(/width="4" height="6" rx="2"/g)).toHaveLength(2)
+    expect(svg).toContain('<path d="M 33 46')
+    expect(svg).not.toContain('<filter')
   })
 
   /**
-   * Foreground cell coordinates are extracted from a generated avatar. Every occupied
-   * cell has a counterpart mirrored across the seven-column grid, and the sampled
-   * pattern contains foreground cells.
+   * Thirty sequential user seeds are decoded to inspect face shapes and mouth styles.
+   * The sample spans circular and squircle face wrappers as well as open and curved
+   * smiles so avatars retain visual variety across users.
    */
-  it('图案保持纵向镜像对称', () => {
-    const svg = decodeSvg(identiconDataUri('alice@example.com'))
-
-    const cells = new Set(
-      [...svg.matchAll(/<rect x="(\d)" y="(\d)" width="1" height="1" fill="hsl\(/g)].map(
-        (match) => `${match[1]},${match[2]}`,
-      ),
+  it('覆盖圆形/圆角脸型与多种微笑表情', () => {
+    const svgs = Array.from({ length: 30 }, (_, index) =>
+      decodeSvg(identiconDataUri(`user-${index + 1}`)),
     )
-    expect(cells.size).toBeGreaterThan(0)
-    for (const cell of cells) {
-      const [x, y] = cell.split(',').map(Number)
-      // Mirror across the center of the seven-column avatar grid.
-      expect(cells.has(`${6 - x},${y}`)).toBe(true)
-    }
+
+    expect(svgs.some((svg) => svg.includes('rx="32"'))).toBe(true)
+    expect(svgs.some((svg) => svg.includes('rx="16"'))).toBe(true)
+    expect(svgs.some((svg) => svg.includes('a 7 7 0 0 0 14 0 z'))).toBe(true)
+    expect(svgs.some((svg) => svg.includes('stroke-linecap="round"'))).toBe(true)
   })
 })
