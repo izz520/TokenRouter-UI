@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { identiconDataUri } from '@/utils/identicon'
 import UserAvatar from '../UserAvatar.vue'
 
 /**
@@ -28,8 +29,8 @@ describe('UserAvatar', () => {
   })
 
   /**
-   * A user has an identifier but no uploaded avatar URL. The component displays a
-   * generated SVG data URI through the shared deterministic identicon path.
+   * A user has an identifier but no uploaded avatar URL. The component displays the
+   * deterministic bundled avatar asset resolved through the shared identicon selector.
    */
   it('无 avatarUrl 时按用户 ID 生成 identicon', () => {
     const wrapper = mount(UserAvatar, {
@@ -37,7 +38,7 @@ describe('UserAvatar', () => {
     })
 
     const src = wrapper.get('img').attributes('src') || ''
-    expect(src.startsWith('data:image/svg+xml,')).toBe(true)
+    expect(src).toBe(identiconDataUri('user-7'))
   })
 
   /**

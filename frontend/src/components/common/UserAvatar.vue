@@ -5,7 +5,12 @@
     :alt="alt"
     :class="[sizeClass, 'rounded-full object-cover']"
   />
-  <img v-else :src="defaultAvatarUrl" :alt="alt" :class="[sizeClass, 'rounded-full']" />
+  <img
+    v-else
+    :src="defaultAvatarUrl"
+    :alt="alt"
+    :class="[sizeClass, 'rounded-full object-cover']"
+  />
 </template>
 
 <script setup lang="ts">
