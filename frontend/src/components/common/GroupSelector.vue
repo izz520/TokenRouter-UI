@@ -47,6 +47,9 @@
         <GroupBadge
           :name="group.name"
           :display-brand="group.display_brand"
+          :description="group.description"
+          :models="group.models"
+          :allowed-protocols="group.allowed_protocols"
           :rate-multiplier="group.rate_multiplier"
           class="min-w-0 flex-1"
         />

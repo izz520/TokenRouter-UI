@@ -101,9 +101,16 @@
           default-sort-order="asc"
           @sort="handleSort"
         >
-          <template #cell-name="{ value }">
+          <template #cell-name="{ row }">
             <div class="flex items-center gap-2">
-              <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+              <GroupBadge
+                :name="row.name"
+                :display-brand="row.display_brand"
+                :description="row.description"
+                :models="row.models"
+                :allowed-protocols="row.allowed_protocols"
+                :show-rate="false"
+              />
             </div>
           </template>
 
@@ -345,10 +352,14 @@
               <Icon name="menu" size="md" class="pointer-events-none" />
             </div>
             <div class="flex-1">
-              <div class="font-medium text-gray-900 dark:text-white">
-                {{ group.name }}
-              </div>
-              <div class="text-xs text-gray-500 dark:text-gray-400"></div>
+              <GroupBadge
+                :name="group.name"
+                :display-brand="group.display_brand"
+                :description="group.description"
+                :models="group.models"
+                :allowed-protocols="group.allowed_protocols"
+                :show-rate="false"
+              />
             </div>
             <div class="text-sm text-gray-400">#{{ group.id }}</div>
           </div>
@@ -411,6 +422,7 @@ import FilterDropdown from '@/components/common/FilterDropdown.vue'
 import FilterField from '@/components/common/FilterField.vue'
 import FilterOptions from '@/components/common/FilterOptions.vue'
 import type { FilterOption } from '@/components/common/filterPanel'
+import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupCapacityBadge from '@/components/common/GroupCapacityBadge.vue'
 import MotionTransition from '@/components/common/MotionTransition.vue'
 import Pagination from '@/components/common/Pagination.vue'
@@ -424,7 +436,8 @@ import GroupRateMultipliersModal from '@/components/admin/group/GroupRateMultipl
 import GroupRPMOverridesModal from '@/components/admin/group/GroupRPMOverridesModal.vue'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { getFloatingPanelPosition } from '@/utils/floatingPanel'
-import { providerBrandDisplayName, resolveProviderBrand } from '@/utils/providerBrand'
+import { resolveGroupBadgeClass } from '@/utils/groupBadgeColor'
+import { providerBrandDisplayName } from '@/utils/providerBrand'
 import GroupFormModal from './groups/GroupFormModal.vue'
 
 // GroupsView.vue lists administrator groups and coordinates creation, editing,
@@ -705,7 +718,7 @@ const displayBrandLabel = (value: unknown): string => providerBrandDisplayName(S
 
 const displayBrandBadgeClass = (value: unknown): string => {
   const base = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium'
-  return `${base} ${resolveProviderBrand(String(value || '')).badgeClass}`
+  return `${base} ${resolveGroupBadgeClass({ displayBrand: String(value || '') })}`
 }
 
 // loadUsageSummary fetches group cost summaries when the usage column is visible.

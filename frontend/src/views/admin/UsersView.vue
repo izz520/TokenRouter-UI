@@ -387,8 +387,17 @@
                   class="pointer-events-none absolute left-0 top-full z-50 mt-1.5 tooltip-panel rounded-compact px-2.5 py-1.5 text-xs opacity-0 shadow-lg transition-opacity duration-fast group-hover/ex:opacity-100"
                 >
                   <div class="tooltip-caret -top-1 left-4 border-l border-t"></div>
-                  <div class="flex flex-col gap-0.5 whitespace-nowrap">
-                    <span v-for="g in getUserGroups(row).exclusive" :key="g.id">{{ g.name }}</span>
+                  <div class="flex flex-col gap-1 whitespace-nowrap">
+                    <GroupBadge
+                      v-for="g in getUserGroups(row).exclusive"
+                      :key="g.id"
+                      :name="g.name"
+                      :display-brand="g.display_brand"
+                      :description="g.description"
+                      :models="g.models"
+                      :allowed-protocols="g.allowed_protocols"
+                      :show-rate="false"
+                    />
                   </div>
                 </div>
 
@@ -409,7 +418,15 @@
                     @click.stop="openGroupReplace(row, g)"
                   >
                     <Icon name="swap" size="xs" class="h-3.5 w-3.5 flex-shrink-0 opacity-50" />
-                    <span class="flex-1">{{ g.name }}</span>
+                    <GroupBadge
+                      :name="g.name"
+                      :display-brand="g.display_brand"
+                      :description="g.description"
+                      :models="g.models"
+                      :allowed-protocols="g.allowed_protocols"
+                      :show-rate="false"
+                      class="min-w-0"
+                    />
                   </div>
                 </div>
               </span>
@@ -430,10 +447,17 @@
                   class="pointer-events-none absolute left-0 top-full z-50 mt-1.5 tooltip-panel rounded-compact px-2.5 py-1.5 text-xs opacity-0 shadow-lg transition-opacity duration-fast group-hover/pub:opacity-100"
                 >
                   <div class="tooltip-caret -top-1 left-4 border-l border-t"></div>
-                  <div class="flex flex-col gap-0.5 whitespace-nowrap">
-                    <span v-for="g in getUserGroups(row).publicGroups" :key="g.id">{{
-                      g.name
-                    }}</span>
+                  <div class="flex flex-col gap-1 whitespace-nowrap">
+                    <GroupBadge
+                      v-for="g in getUserGroups(row).publicGroups"
+                      :key="g.id"
+                      :name="g.name"
+                      :display-brand="g.display_brand"
+                      :description="g.description"
+                      :models="g.models"
+                      :allowed-protocols="g.allowed_protocols"
+                      :show-rate="false"
+                    />
                   </div>
                 </div>
               </span>

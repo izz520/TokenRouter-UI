@@ -190,7 +190,15 @@
                 class="h-4 w-4 rounded-compact border-gray-300 text-primary-600 focus:ring-primary-500"
                 @change="ensureGroupRate(group.id)"
               />
-              <span class="flex-1 truncate">{{ group.name }}</span>
+              <GroupBadge
+                :name="group.name"
+                :display-brand="group.display_brand"
+                :description="group.description"
+                :models="group.models"
+                :allowed-protocols="group.allowed_protocols"
+                :show-rate="false"
+                class="min-w-0"
+              />
             </label>
 
             <input
@@ -266,6 +274,7 @@ import {
 import type { SubscriptionPlan } from '@/api/payment.types'
 import type { AdminGroup } from '@/api/groups.types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import GroupBadge from '@/components/common/GroupBadge.vue'
 import Select from '@/components/common/Select.vue'
 
 // PlanEditDialog.vue edits subscription prices, localized product copy, quota windows, and

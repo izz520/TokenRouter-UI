@@ -80,7 +80,14 @@
         <template #cell-group="{ row }">
           <span
             v-if="row.group_id"
-            class="inline-flex items-center rounded-compact px-2 py-0.5 text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200"
+            :class="[
+              'inline-flex items-center rounded-compact px-2 py-0.5 text-xs font-medium',
+              resolveGroupBadgeClass({
+                name: row.group_name,
+                models: row.model ? [row.model] : undefined,
+                platform: row.platform,
+              }),
+            ]"
             :title="t('admin.ops.errorLog.id') + ' ' + row.group_id"
           >
             {{ row.group_name || '#' + row.group_id }}
@@ -250,6 +257,7 @@ import type { Column } from '@/components/common/table/types'
 import { getSeverityClass, formatDateTime } from './opsErrorFormatting'
 import { mapErrorCategory } from '@/utils/errorCategory'
 import { mapErrorSortKey, showsLegacyStreamStatus, statusCodeBadgeClass } from '@/utils/errorBadges'
+import { resolveGroupBadgeClass } from '@/utils/groupBadgeColor'
 
 // OpsErrorLogTable.vue renders error rows with request identities, routing
 // context, separate client and upstream HTTP statuses, and diagnostic messages.

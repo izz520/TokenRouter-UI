@@ -179,7 +179,10 @@
                 <span
                   v-for="group in chain.plan.applicable_groups"
                   :key="group.id"
-                  class="rounded-compact bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-dark-700 dark:text-dark-200"
+                  :class="[
+                    'inline-flex items-center rounded-compact px-2 py-0.5 text-xs font-medium',
+                    resolveGroupBadgeClass({ name: group.name }),
+                  ]"
                 >
                   {{ group.name || `#${group.id}` }}
                 </span>
@@ -298,6 +301,7 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
 import { formatDateOnly, formatDateTimeToMinute } from '@/utils/format'
+import { resolveGroupBadgeClass } from '@/utils/groupBadgeColor'
 import {
   getExpirationDateRelation,
   getRemainingDurationParts,

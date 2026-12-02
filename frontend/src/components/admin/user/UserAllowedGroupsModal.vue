@@ -79,9 +79,14 @@
                 <!-- Group name and rate. -->
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-2">
-                    <span class="text-base font-semibold text-gray-900 dark:text-white">{{
-                      config.groupName
-                    }}</span>
+                    <GroupBadge
+                      :name="config.groupName"
+                      :display-brand="config.displayBrand"
+                      :description="config.description"
+                      :models="config.models"
+                      :allowed-protocols="config.allowedProtocols"
+                      :show-rate="false"
+                    />
                     <span
                       class="inline-flex items-center rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300"
                     >
@@ -174,9 +179,14 @@
                 <!-- Group name and rate. -->
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-2">
-                    <span class="text-base font-semibold text-gray-900 dark:text-white">{{
-                      config.groupName
-                    }}</span>
+                    <GroupBadge
+                      :name="config.groupName"
+                      :display-brand="config.displayBrand"
+                      :description="config.description"
+                      :models="config.models"
+                      :allowed-protocols="config.allowedProtocols"
+                      :show-rate="false"
+                    />
                     <span
                       v-if="!config.isSelected"
                       class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-dark-700 dark:text-gray-300"
@@ -264,6 +274,7 @@ import { adminAPI } from '@/api/admin'
 import type { AdminUser } from '@/api/admin/users.types'
 import type { Group } from '@/api/groups.types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import GroupBadge from '@/components/common/GroupBadge.vue'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 
 // UserAllowedGroupsModal.vue edits per-user group access and custom rate overrides.
@@ -282,6 +293,10 @@ import UserAvatar from '@/components/common/UserAvatar.vue'
 interface GroupRateConfig {
   groupId: number // Catalog group identifier.
   groupName: string // Catalog group name.
+  displayBrand?: string | null // Optional group display brand for badge styling.
+  description?: string | null // Optional group description for brand color inference.
+  models?: string[] // Optional group requestable models for brand color inference.
+  allowedProtocols?: string[] // Optional group protocol IDs for brand color inference.
   isExclusive: boolean // Exclusive group access mode.
   defaultRate: number // Group default multiplier.
   // customRate holds a user override; null removes an existing override when the
@@ -362,6 +377,10 @@ const load = async () => {
     groupConfigs.value = groups.value.map((g) => ({
       groupId: g.id, // Catalog group identifier.
       groupName: g.name, // Catalog group name.
+      displayBrand: g.display_brand, // Optional display brand for badge styling.
+      description: g.description, // Optional description for brand color inference.
+      models: g.models, // Optional requestable models for brand color inference.
+      allowedProtocols: g.allowed_protocols, // Optional protocol IDs for brand color inference.
       isExclusive: g.is_exclusive, // Exclusive group access mode.
       defaultRate: g.rate_multiplier, // Group default multiplier.
       customRate: userGroupRates[g.id] ?? null, // User-specific multiplier override.

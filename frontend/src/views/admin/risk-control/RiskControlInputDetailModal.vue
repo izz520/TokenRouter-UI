@@ -92,7 +92,14 @@
           </div>
           <span
             v-if="row.group_name"
-            class="inline-flex rounded-compact bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-700 dark:bg-sky-900/20 dark:text-sky-300"
+            :class="[
+              'inline-flex rounded-compact px-2.5 py-1 text-xs font-medium',
+              resolveGroupBadgeClass({
+                name: row.group_name,
+                models: row.model ? [row.model] : undefined,
+                platform: row.provider,
+              }),
+            ]"
           >
             {{ row.group_name }}
           </span>
@@ -194,6 +201,7 @@ import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ContentSkeleton from '@/components/common/ContentSkeleton.vue'
 import RequestIdLink from '@/components/common/RequestIdLink.vue'
+import { resolveGroupBadgeClass } from '@/utils/groupBadgeColor'
 import type { ContentModerationLog } from '@/api/admin/riskControl'
 import {
   detailItemContent,

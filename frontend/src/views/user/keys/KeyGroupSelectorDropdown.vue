@@ -34,6 +34,8 @@
             <GroupOptionItem
               :name="option.label"
               :display-brand="option.displayBrand"
+              :models="option.models"
+              :allowed-protocols="option.allowedProtocols"
               :rate-multiplier="option.rate"
               :user-rate-multiplier="option.userRate"
               :description="option.description"

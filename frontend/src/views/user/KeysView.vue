@@ -198,7 +198,10 @@
                 :key="`${row.id}-${binding.group_id}`"
                 :class="[
                   'inline-flex min-w-0 items-center gap-1.5 rounded-compact px-2 py-0.5 text-xs leading-5',
-                  compositeGroupChipClass(binding.group?.display_brand),
+                  compositeGroupChipClass(
+                    resolveDisplayGroup(binding.group_id, binding.group),
+                    binding.prefix,
+                  ),
                 ]"
               >
                 <span class="max-w-24 truncate font-mono font-medium">{{ binding.prefix }}</span>
@@ -225,6 +228,11 @@
                   v-if="row.group"
                   :name="row.group.display_name || row.group.name"
                   :display-brand="row.group.display_brand"
+                  :description="resolveDisplayGroup(row.group.id, row.group)?.description"
+                  :models="resolveDisplayGroup(row.group.id, row.group)?.models"
+                  :allowed-protocols="
+                    resolveDisplayGroup(row.group.id, row.group)?.allowed_protocols
+                  "
                   :rate-multiplier="row.group.rate_multiplier"
                   :user-rate-multiplier="userGroupRates[row.group.id]"
                 />
@@ -680,20 +688,25 @@
             <template #selected="{ option }">
               <GroupBadge
                 v-if="option"
-                :name="(option as unknown as GroupOption).label"
-                :display-brand="(option as unknown as GroupOption).displayBrand"
-                :rate-multiplier="(option as unknown as GroupOption).rate"
-                :user-rate-multiplier="(option as unknown as GroupOption).userRate"
+                :name="(option as unknown as KeyGroupSelectOption).label"
+                :display-brand="(option as unknown as KeyGroupSelectOption).displayBrand"
+                :description="(option as unknown as KeyGroupSelectOption).description"
+                :models="(option as unknown as KeyGroupSelectOption).models"
+                :allowed-protocols="(option as unknown as KeyGroupSelectOption).allowedProtocols"
+                :rate-multiplier="(option as unknown as KeyGroupSelectOption).rate"
+                :user-rate-multiplier="(option as unknown as KeyGroupSelectOption).userRate"
               />
               <span v-else class="text-gray-400">{{ t('keys.selectGroup') }}</span>
             </template>
             <template #option="{ option, selected }">
               <GroupOptionItem
-                :name="(option as unknown as GroupOption).label"
-                :display-brand="(option as unknown as GroupOption).displayBrand"
-                :rate-multiplier="(option as unknown as GroupOption).rate"
-                :user-rate-multiplier="(option as unknown as GroupOption).userRate"
-                :description="(option as unknown as GroupOption).description"
+                :name="(option as unknown as KeyGroupSelectOption).label"
+                :display-brand="(option as unknown as KeyGroupSelectOption).displayBrand"
+                :models="(option as unknown as KeyGroupSelectOption).models"
+                :allowed-protocols="(option as unknown as KeyGroupSelectOption).allowedProtocols"
+                :rate-multiplier="(option as unknown as KeyGroupSelectOption).rate"
+                :user-rate-multiplier="(option as unknown as KeyGroupSelectOption).userRate"
+                :description="(option as unknown as KeyGroupSelectOption).description"
                 :selected="selected"
               />
             </template>
@@ -1530,6 +1543,7 @@ import {
   formatKeyResetCountdown,
   resolveKeyGroupWithModels,
   visibleCompositeGroups,
+  type KeyGroupSelectOption,
 } from './keys/keysPresentation'
 
 // KeysView.vue manages API-key listings and the forms used to create, update,
@@ -1557,17 +1571,6 @@ const formatDateTimeLocal = (isoDate: string): string => {
   const pad = (n: number) => n.toString().padStart(2, '0')
   // Omit seconds and milliseconds to match the datetime-local control's precision.
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
-// GroupOption combines a routing-group identity with labels and rates used by the selector.
-interface GroupOption {
-  search_terms?: string[] // Additional group search aliases.
-  value: number // Routing-group numeric identity.
-  label: string // Group display name.
-  description: string | null // Optional group description text.
-  displayBrand: string | null // Optional badge brand identifier.
-  rate: number // Default group billing multiplier.
-  userRate: number | null // Account-specific multiplier when present.
 }
 
 // Route scope, account presentation, clipboard support, and onboarding state connect key-
@@ -2036,6 +2039,17 @@ const formGroupOptions = computed(() =>
   buildKeyGroupOptions(formGroups.value, userGroupRates.value),
 )
 const allGroupOptions = computed(() => buildKeyGroupOptions(groups.value, userGroupRates.value))
+// groupById indexes loaded available groups so key rows can read full model and protocol
+// metadata when resolving consistent brand badge colors.
+const groupById = computed(() => new Map(groups.value.map((group) => [group.id, group])))
+
+// resolveDisplayGroup merges embedded key group fields with the loaded available group
+// record so badges and composite chips share the same brand metadata.
+const resolveDisplayGroup = (groupId: number, fallback?: Group | null): Group | undefined => {
+  const loaded = groupById.value.get(groupId)
+  if (!loaded) return fallback ?? undefined
+  return fallback ? { ...fallback, ...loaded } : loaded
+}
 
 // onCompositeModeChange switches between single-group and prefix-mapped form
 // representations. Enabling creates an initial mapping from the current group when needed,

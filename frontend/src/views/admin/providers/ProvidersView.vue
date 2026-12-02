@@ -420,7 +420,7 @@
               />
             </template>
             <template #cell-groups="{ row }">
-              <ProviderGroupsCell :groups="row.groups" :max-display="4" />
+              <ProviderGroupsCell :groups="row.groups" :platform="row.platform" :max-display="4" />
             </template>
             <template #header-usage="{ column }">
               <div class="flex items-center">

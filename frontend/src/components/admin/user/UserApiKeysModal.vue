@@ -53,14 +53,27 @@
                 <span
                   v-for="binding in key.composite_groups"
                   :key="`${key.id}-${binding.group_id}-${binding.prefix}`"
-                  class="inline-flex max-w-full min-w-0 items-center gap-1 rounded-compact border border-gray-200 bg-gray-50 px-1.5 py-1 dark:border-dark-600 dark:bg-dark-700"
+                  :class="[
+                    'inline-flex max-w-full min-w-0 items-center gap-1 rounded-compact px-1.5 py-1',
+                    resolveGroupBadgeClass({
+                      displayBrand: resolveModalGroup(binding.group_id, binding.group)
+                        ?.display_brand,
+                      name:
+                        resolveModalGroup(binding.group_id, binding.group)?.display_name ||
+                        resolveModalGroup(binding.group_id, binding.group)?.name ||
+                        binding.prefix,
+                      description: resolveModalGroup(binding.group_id, binding.group)?.description,
+                      models: resolveModalGroup(binding.group_id, binding.group)?.models,
+                      allowedProtocols: resolveModalGroup(binding.group_id, binding.group)
+                        ?.allowed_protocols,
+                    }),
+                  ]"
                 >
-                  <span
-                    class="max-w-24 truncate font-mono font-semibold text-primary-700 dark:text-primary-300"
-                    >{{ binding.prefix }}</span
-                  >
-                  <span class="text-gray-300 dark:text-dark-500">/</span>
-                  <span class="max-w-36 truncate text-gray-600 dark:text-dark-300">{{
+                  <span class="max-w-24 truncate font-mono font-semibold">{{
+                    binding.prefix
+                  }}</span>
+                  <span class="opacity-45">/</span>
+                  <span class="max-w-36 truncate opacity-85">{{
                     binding.group?.name || `#${binding.group_id}`
                   }}</span>
                 </span>
@@ -80,6 +93,9 @@
                   v-if="key.group_id && key.group"
                   :name="key.group.name"
                   :display-brand="key.group.display_brand"
+                  :description="resolveModalGroup(key.group_id, key.group)?.description"
+                  :models="resolveModalGroup(key.group_id, key.group)?.models"
+                  :allowed-protocols="resolveModalGroup(key.group_id, key.group)?.allowed_protocols"
                   :rate-multiplier="key.group.rate_multiplier"
                 />
                 <span v-else class="text-gray-400 italic">{{ t('admin.users.none') }}</span>
@@ -160,6 +176,8 @@
             <GroupOptionItem
               :name="group.name"
               :display-brand="group.display_brand"
+              :models="group.models"
+              :allowed-protocols="group.allowed_protocols"
               :rate-multiplier="group.rate_multiplier"
               :description="group.description"
               :selected="selectedKeyForGroup?.group_id === group.id"
@@ -181,6 +199,7 @@ import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import { formatDateTime } from '@/utils/format'
 import { getFloatingPanelPosition } from '@/utils/floatingPanel'
+import { resolveGroupBadgeClass } from '@/utils/groupBadgeColor'
 import type { AdminUser } from '@/api/admin/users.types'
 import type { AdminGroup } from '@/api/groups.types'
 import type { ApiKey } from '@/api/keys.types'
@@ -212,6 +231,20 @@ const appStore = useAppStore()
 // selected user's regular-key group selector.
 const apiKeys = ref<ApiKey[]>([])
 const allGroups = ref<AdminGroup[]>([])
+// allGroupById indexes loaded admin groups so key rows and composite chips inherit
+// protocol and description metadata when resolving consistent brand badge colors.
+const allGroupById = computed(() => new Map(allGroups.value.map((group) => [group.id, group])))
+
+// resolveModalGroup merges embedded key group fields with the loaded admin group record
+// so badges resolve the same brand color as the group selector dropdown.
+const resolveModalGroup = (
+  groupId: number,
+  fallback?: ApiKey['group'] | null,
+): ApiKey['group'] | undefined => {
+  const loaded = allGroupById.value.get(groupId)
+  if (!loaded) return fallback ?? undefined
+  return fallback ? { ...fallback, ...loaded } : loaded
+}
 // loading drives key-list feedback, while updatingKeyIds tracks individual group
 // updates so unrelated keys can retain their own pending states.
 const loading = ref(false)

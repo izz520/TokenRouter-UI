@@ -1,7 +1,7 @@
 import type { Group } from '@/api/groups.types'
 import type { ApiKey } from '@/api/keys.types'
 import { groupForKeyConfig } from '@/utils/clientConfig'
-import { resolveProviderBrand } from '@/utils/providerBrand'
+import { resolveGroupBadgeClass } from '@/utils/groupBadgeColor'
 
 /**
  * keysPresentation.ts provides pure group-option formatting, composite-chip
@@ -19,6 +19,8 @@ export type KeyGroupSelectOption = {
   search_terms?: string[] | null // Optional search keywords from group metadata.
   description?: string | null // Optional group description.
   displayBrand: string | null // Trimmed brand identifier or null.
+  models?: string[] // Requestable model IDs for brand color inference.
+  allowedProtocols?: string[] // Admitted client protocol IDs for brand color inference.
   rate: number // Base group rate multiplier.
   userRate: number | null // User-specific rate override or null.
 }
@@ -43,6 +45,8 @@ export function buildKeyGroupOptions(
     search_terms: group.search_terms,
     description: group.description,
     displayBrand: group.display_brand?.trim() || null,
+    models: group.models,
+    allowedProtocols: group.allowed_protocols,
     rate: group.rate_multiplier,
     userRate: userGroupRates[group.id] ?? null,
   }))
@@ -74,15 +78,23 @@ export function visibleCompositeGroups(row: ApiKey) {
 }
 
 /**
- * compositeGroupChipClass selects the provider-brand badge palette or neutral
- * inset surface for a composite mapping chip.
+ * compositeGroupChipClass resolves the group brand palette from full group metadata when
+ * available so composite key chips match ordinary group badges across views.
  */
-export function compositeGroupChipClass(displayBrand?: string | null): string {
-  const brand = displayBrand?.trim()
-  if (!brand) {
-    return 'ring-1 ring-inset bg-gray-100 text-gray-900 ring-gray-200 dark:bg-dark-800 dark:text-dark-50 dark:ring-dark-600'
-  }
-  return `ring-1 ring-inset ${resolveProviderBrand(brand).badgeClass}`
+export function compositeGroupChipClass(
+  group?: Pick<
+    Group,
+    'display_brand' | 'display_name' | 'name' | 'description' | 'models' | 'allowed_protocols'
+  > | null,
+  fallbackName?: string | null,
+): string {
+  return resolveGroupBadgeClass({
+    displayBrand: group?.display_brand,
+    name: group?.display_name || group?.name || fallbackName,
+    description: group?.description,
+    models: group?.models,
+    allowedProtocols: group?.allowed_protocols,
+  })
 }
 
 /**

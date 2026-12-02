@@ -28,8 +28,8 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { currentServerTimezoneLabel, formatPeakRateWindow } from '@/utils/peak-rate'
+import { resolveGroupBadgeClass } from '@/utils/groupBadgeColor'
 import ProviderIcon from './ProviderIcon.vue'
-import { resolveProviderBrand } from '@/utils/providerBrand'
 
 /**
  * GroupBadge.vue displays a group name with its configured brand, rate, peak window,
@@ -44,6 +44,10 @@ import { resolveProviderBrand } from '@/utils/providerBrand'
 interface Props {
   name: string /* group display name */
   displayBrand?: string | null /* configured display brand */
+  platform?: string | null /* optional executing upstream platform */
+  description?: string | null /* optional group description metadata */
+  models?: readonly string[] | null /* optional requestable model IDs */
+  allowedProtocols?: readonly string[] | null /* optional admitted protocol IDs */
   rateMultiplier?: number /* ordinary billing multiplier */
   /**
    * userRateMultiplier shows a custom rate when both rates exist and differ; null
@@ -196,18 +200,17 @@ const peakRateClass = computed(() => {
 })
 
 /**
- * badgeClass resolves a configured brand or supplies a neutral outlined group badge
- * when no brand is configured.
+ * badgeClass resolves brand theme colors from configured display brand, group name,
+ * requestable models, execution platform, description, or single-family protocols.
  */
-const badgeClass = computed(() => {
-  if (brandName.value) {
-    return `ring-1 ring-inset ${resolveProviderBrand(brandName.value).badgeClass}`
-  }
-
-  /**
-   * An absent brand uses the same neutral group treatment with an inset ring, keeping
-   * its edge visible against nearby surfaces.
-   */
-  return 'ring-1 ring-inset bg-gray-100 text-gray-900 ring-gray-200 dark:bg-dark-800 dark:text-dark-50 dark:ring-dark-600'
-})
+const badgeClass = computed(() =>
+  resolveGroupBadgeClass({
+    displayBrand: brandName.value,
+    name: props.name,
+    platform: props.platform,
+    description: props.description,
+    models: props.models,
+    allowedProtocols: props.allowedProtocols,
+  }),
+)
 </script>

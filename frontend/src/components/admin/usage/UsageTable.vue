@@ -180,6 +180,12 @@
             v-if="row.group"
             :name="row.group.display_name || row.group.name"
             :display-brand="row.group.display_brand"
+            :description="row.group.description"
+            :models="
+              row.group.models?.length ? row.group.models : row.model ? [row.model] : undefined
+            "
+            :allowed-protocols="row.group.allowed_protocols"
+            :platform="row.platform"
             :show-rate="false"
           />
           <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>

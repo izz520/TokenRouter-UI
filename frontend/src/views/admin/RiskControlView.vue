@@ -683,8 +683,21 @@
                     >
                     <td
                       class="whitespace-nowrap px-5 py-4 text-sm text-gray-700 dark:text-gray-300"
-                      >{{ row.group_name || '-' }}</td
                     >
+                      <span
+                        v-if="row.group_name"
+                        :class="[
+                          'inline-flex items-center rounded-compact px-2 py-0.5 text-xs font-medium',
+                          resolveGroupBadgeClass({
+                            name: row.group_name,
+                            models: row.model ? [row.model] : undefined,
+                            platform: row.provider,
+                          }),
+                        ]"
+                        >{{ row.group_name }}</span
+                      >
+                      <span v-else>-</span>
+                    </td>
                     <td
                       class="whitespace-nowrap px-5 py-4 text-sm text-gray-700 dark:text-gray-300"
                     >
@@ -1647,10 +1660,14 @@
                   @click="toggleGroup(group.id)"
                 >
                   <span class="min-w-0">
-                    <span
-                      class="block truncate text-sm font-semibold text-gray-900 dark:text-white"
-                      >{{ group.name }}</span
-                    >
+                    <GroupBadge
+                      :name="group.name"
+                      :display-brand="group.display_brand"
+                      :description="group.description"
+                      :models="group.models"
+                      :allowed-protocols="group.allowed_protocols"
+                      :show-rate="false"
+                    />
                   </span>
                   <span
                     class="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border"
@@ -2302,6 +2319,7 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import GroupBadge from '@/components/common/GroupBadge.vue'
 import Icon from '@/components/icons/Icon.vue'
 import Select from '@/components/common/Select.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -2327,6 +2345,7 @@ import type { Proxy } from '@/api/admin/proxies.types'
 import type { SelectOption } from '@/types/ui'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
+import { resolveGroupBadgeClass } from '@/utils/groupBadgeColor'
 
 /**
  * RiskControlView.vue presents moderation configuration, audit records, and

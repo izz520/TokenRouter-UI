@@ -4,6 +4,9 @@
       <GroupBadge
         :name="name"
         :display-brand="displayBrand"
+        :description="description"
+        :models="models"
+        :allowed-protocols="allowedProtocols"
         :show-rate="false"
         class="groupOptionItemBadge"
       />
@@ -70,7 +73,7 @@ import GroupBadge from './GroupBadge.vue'
 import GroupCapacityBadge from './GroupCapacityBadge.vue'
 import type { MarketplaceGroupCapacity } from '@/api/marketplace.types'
 import { currentServerTimezoneLabel, formatPeakRateWindow } from '@/utils/peak-rate'
-import { resolveProviderBrand } from '@/utils/providerBrand'
+import { resolveGroupBadgeClass } from '@/utils/groupBadgeColor'
 
 /**
  * GroupOptionItem.vue presents a selectable group with its description, capacity, and
@@ -107,6 +110,8 @@ interface Props {
   peakEnd?: string /* peak end time */
   peakRateMultiplier?: number /* peak billing multiplier */
   description?: string | null /* optional explanatory text */
+  models?: readonly string[] | null /* optional requestable model IDs */
+  allowedProtocols?: readonly string[] | null /* optional admitted protocol IDs */
   capacity?: MarketplaceGroupCapacity /* current group capacity */
   selected?: boolean /* current selection flag */
   showCheckmark?: boolean /* selection checkmark visibility */
@@ -175,19 +180,18 @@ const peakRateTitle = computed(() => {
 })
 
 /**
- * ratePillClass uses the configured brand palette and otherwise gives the multiplier
- * pill a neutral background.
+ * ratePillClass matches the group badge's resolved brand color using the same group
+ * metadata so dropdown multiplier pills pair consistently with their group badge.
  */
-const ratePillClass = computed(() => {
-  if (brandName.value) {
-    return `ring-1 ring-inset ${resolveProviderBrand(brandName.value).badgeClass}`
-  }
-  /**
-   * Groups with no configured display brand use a neutral multiplier pill, leaving
-   * amber available to identify the separate peak schedule badge.
-   */
-  return 'bg-gray-100 text-gray-700 dark:bg-dark-700 dark:text-gray-200'
-})
+const ratePillClass = computed(() =>
+  resolveGroupBadgeClass({
+    displayBrand: brandName.value,
+    name: props.name,
+    description: props.description,
+    models: props.models,
+    allowedProtocols: props.allowedProtocols,
+  }),
+)
 </script>
 
 <style scoped>

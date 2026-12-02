@@ -17,11 +17,24 @@
       >
         <div class="flex items-center gap-2">
           <Icon name="shield" size="sm" class="text-purple-500" />
-          <span class="font-medium text-gray-900 dark:text-white">{{ oldGroup.name }}</span>
+          <GroupBadge
+            :name="sourceGroup?.name || oldGroup.name"
+            :display-brand="sourceGroup?.display_brand"
+            :description="sourceGroup?.description"
+            :models="sourceGroup?.models"
+            :allowed-protocols="sourceGroup?.allowed_protocols"
+            :show-rate="false"
+          />
           <Icon name="arrowRight" size="sm" class="ml-auto text-gray-400" />
-          <span v-if="selectedGroupId" class="font-medium text-primary-600 dark:text-primary-400">
-            {{ availableGroups.find((g) => g.id === selectedGroupId)?.name }}
-          </span>
+          <GroupBadge
+            v-if="selectedGroup"
+            :name="selectedGroup.name"
+            :display-brand="selectedGroup.display_brand"
+            :description="selectedGroup.description"
+            :models="selectedGroup.models"
+            :allowed-protocols="selectedGroup.allowed_protocols"
+            :show-rate="false"
+          />
           <span v-else class="text-sm text-gray-400">?</span>
         </div>
       </div>
@@ -50,7 +63,14 @@
             <div v-if="selectedGroupId === group.id" class="h-2 w-2 rounded-full bg-white"></div>
           </div>
           <div class="flex-1">
-            <span class="font-medium text-gray-900 dark:text-white">{{ group.name }}</span>
+            <GroupBadge
+              :name="group.name"
+              :display-brand="group.display_brand"
+              :description="group.description"
+              :models="group.models"
+              :allowed-protocols="group.allowed_protocols"
+              :show-rate="false"
+            />
           </div>
         </label>
       </div>
@@ -93,6 +113,7 @@ import { adminAPI } from '@/api/admin'
 import type { AdminUser } from '@/api/admin/users.types'
 import type { AdminGroup } from '@/api/groups.types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import GroupBadge from '@/components/common/GroupBadge.vue'
 import Icon from '@/components/icons/Icon.vue'
 
 // GroupReplaceModal.vue replaces a user's exclusive group and reports the number of
@@ -135,6 +156,17 @@ const availableGroups = computed(() => {
     (g) => g.status === 'active' && g.is_exclusive && g.id !== props.oldGroup!.id,
   )
 })
+
+// sourceGroup and selectedGroup look up full catalog records so both source and target
+// badges resolve consistent brand colors from group metadata.
+const sourceGroup = computed(() =>
+  props.oldGroup ? (props.allGroups.find((g) => g.id === props.oldGroup!.id) ?? null) : null,
+)
+const selectedGroup = computed(() =>
+  selectedGroupId.value
+    ? (availableGroups.value.find((g) => g.id === selectedGroupId.value) ?? null)
+    : null,
+)
 
 // Clear the destination when opening the replacement dialog so a previous user's group
 // choice is not reused for the next replacement.

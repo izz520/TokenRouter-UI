@@ -7,6 +7,10 @@
         :key="group.id"
         :name="group.name"
         :display-brand="group.display_brand"
+        :description="group.description"
+        :models="group.models"
+        :allowed-protocols="group.allowed_protocols"
+        :platform="platform"
         :rate-multiplier="group.rate_multiplier"
         :show-rate="false"
         class="max-w-24"
@@ -47,6 +51,10 @@
               :key="group.id"
               :name="group.name"
               :display-brand="group.display_brand"
+              :description="group.description"
+              :models="group.models"
+              :allowed-protocols="group.allowed_protocols"
+              :platform="platform"
               :rate-multiplier="group.rate_multiplier"
               :show-rate="false"
             />
@@ -83,6 +91,7 @@ import { getFloatingPanelPosition, type FloatingPanelPosition } from '@/utils/fl
  */
 interface Props {
   groups: Group[] | null | undefined // assigned groups or no data
+  platform?: string | null // provider upstream platform fallback for brand badge colors
   /**
    * Visible slot budget defaults to four; an overflowing list reserves one slot for the more
    * button.
