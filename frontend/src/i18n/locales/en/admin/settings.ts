@@ -633,16 +633,19 @@ export default {
       description: 'Control API Key scheduling behavior',
       providerSchedulingThresholdsTitle: 'Platform Provider Auto-Pause Thresholds',
       providerSchedulingThresholdsDescription:
-        "When a provider's current native usage window (OpenAI Codex/Anthropic session, or Grok request/token utilization) reaches this percentage, it is temporarily removed from scheduling until the window resets. Use 100 to disable.",
+        "When a provider's current native usage window (OpenAI Codex, Anthropic session, Grok request or token utilization, or Kimi, Zhipu, and MiniMax plan windows) reaches this percentage, it is temporarily removed from scheduling until the window resets. Use 100 to disable.",
       providerSchedulingThresholdsGlobalHint:
         'System-wide default for every provider on that platform. Individual providers can override this value in the provider editor.',
       providerSchedulingThresholdsDisabledHint:
         '100 disables platform auto-pause. Values 1-99 pause scheduling once utilization reaches that percentage.',
       providerSchedulingThresholdsRangeHint:
-        'Integer 1-100 (percent). OpenAI, Anthropic, and Grok only.',
+        'Integer 1-100 (percent) for the platforms listed above.',
       advancedTitle: 'General Advanced Scheduler',
       advancedDescription:
         'Advanced scheduling is enabled per group. It uses shared candidate scoring, Top-K weighted selection, and runtime error-rate and time-to-first-token feedback. Basic groups keep the existing scheduler.',
+      priorityModeTitle: 'Priority mode',
+      priorityModeHint:
+        'Controls how providers with different numeric priorities share traffic. Tiered spillover uses the healthy tier with the lowest number first and opens the next tier only when that tier is out of concurrency, at 85% load, or degraded; it applies only when the priority weight is above 0. Linear weighted mixing samples all priority tiers together by weight. Groups without their own setting use this default.',
       stickyWeightedTitle: 'Sticky weighting',
       stickyWeightedDescription:
         'When enabled, previous-response and session affinity participate as score signals; when disabled, existing sticky-first behavior is preserved.',
@@ -654,12 +657,20 @@ export default {
         'When a bound provider exceeds the error-rate or TTFT threshold, this request may switch providers while preserving the original sticky binding.',
       stickyEscapeEnabled: 'Enable forced sticky switching',
       stickyEscapeTTFT: 'TTFT switch threshold (ms)',
+      stickyEscapeTTFTHint:
+        "When the bound provider's recent smoothed time to first token exceeds this many milliseconds, this request may pick another provider. Latency samples that have not been refreshed for a long time are ignored. Leave blank to use the config or default value.",
       stickyEscapeErrorRate: 'Error-rate switch threshold (0-1)',
+      stickyEscapeErrorRateHint:
+        "Switch when the bound provider's recent error rate, which decays while the provider is idle, is above this value. 0 switches on any error. With a threshold above 0 and up to 0.5, two consecutive failures also trigger a switch. Leave blank to use the config or default value.",
       ewmaTitle: 'EWMA feedback factors',
       ewmaDescription:
         'Control how strongly runtime error-rate and TTFT feedback respond to the latest sample; higher values react faster.',
       ewmaErrorRateAlpha: 'Error-rate EWMA factor',
+      ewmaErrorRateAlphaHint:
+        'Each request result enters the error rate with this weight: new = factor × latest result (1 for failure, 0 for success) + (1 - factor) × previous. Use a value above 0 and up to 1. Higher values react faster to recent failures; lower values give a smoother curve. Leave blank to use the config or default value.',
       ewmaTTFTAlpha: 'TTFT EWMA factor',
+      ewmaTTFTAlphaHint:
+        'Each time-to-first-token sample enters the smoothed latency with this weight, using the same formula as the error-rate factor. Use a value above 0 and up to 1; higher values follow latency changes faster. Leave blank to use the config or default value.',
       weightsTitle: 'Advanced scheduler weights',
       weightsDescription:
         'Blank values use config or built-in defaults. Non-blank settings take precedence and apply to every advanced group.',
@@ -1783,6 +1794,7 @@ export default {
     code: 'Code',
     body: 'Body',
     skipMonitoring: 'Skip Monitoring',
+    skipSLA: 'Skip SLA only',
 
     // Columns
     columns: {
@@ -1830,6 +1842,9 @@ export default {
       skipMonitoring: 'Skip monitoring',
       skipMonitoringHint:
         'When enabled, errors matching this rule will not be recorded in ops monitoring',
+      skipSLA: 'Skip SLA counting only',
+      skipSLAHint:
+        'When enabled, matched errors are still recorded in ops monitoring for troubleshooting, but excluded from SLA and error rate metrics',
       enabled: 'Enable this rule',
     },
 

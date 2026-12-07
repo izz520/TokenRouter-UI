@@ -411,7 +411,7 @@ import { loadProtocolCatalog } from '@/api/admin/protocolCapabilities'
 import type { AdminGroup } from '@/api/groups.types'
 import { useAnchoredPanel } from '@/composables/useAnchoredPanel'
 import { useBalanceDisplay } from '@/composables/useBalanceDisplay'
-import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { normalizeTablePageSize } from '@/utils/tablePreferences'
 import { usePersistedTableColumns } from '@/composables/usePersistedTableColumns'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
@@ -583,7 +583,7 @@ const filters = reactive({
 })
 const pagination = reactive({
   page: 1,
-  page_size: getPersistedPageSize(),
+  page_size: normalizeTablePageSize(),
   total: 0,
   pages: 0,
 })

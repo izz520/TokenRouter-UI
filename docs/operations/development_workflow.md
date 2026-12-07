@@ -338,7 +338,7 @@ make security
 | 网关 | 核对实际输出、HTTP 提交和重试窗口，协议选路、回退与流转换改动须通过 `TestProtocolLab` 与 `make test-clientlab`；对完成队列、模型快照、WS/Live、规则发布跑定向 `-race`；共享第三方全局设置的顶层测试可分开执行并保留日志 |
 | 创作台与批量图片 | 真实 PG 验证写任务表失败回滚与旧请求 ID 重放；本地夹具代替收费生成；分别验证元数据、输出保存（失败不重调上游）和资金变化，临时 Redis 故障不直接判结果丢失 |
 | 调度 | 兼容报文验证存储格式；核对实际资源数量以验证取得、故障放行、重复释放、锁过期继任和取消 |
-| 纯规则与目录 | 直接传值测试规则，并在调用方验证平台选择、失败取消和热更新；组合测试对照前端 fixture 校验完整管理员目录 JSON、25 项顺序与 TS 类型，禁改夹具掩盖差异 |
+| 纯规则与目录 | 直接传值测试规则，并在调用方验证平台选择、失败取消和热更新；组合测试对照前端 fixture 校验完整管理员目录 JSON、30 项顺序与 TS 类型，禁改夹具掩盖差异 |
 | 推广与支付 | 真实 PG 验证 Promo、返利、订单履约与退款短事务；本地夹具模拟渠道；回退新退款代码前须核实并保留 `REFUND_PREPARED` 记录，不可直接替换二进制重退 |
 | 备份与维护 | 隔离 PG、本地 S3/HTTP 夹具与临时可执行文件；恢复覆盖提交、SQL 失败回滚、输入中断和取消；系统锁覆盖同业务 ID 不同认领版本；初始化与维护命令验证退出前释放连接，Wire 可重复生成，Ent 与已发布 SQL 不变 |
 | 装配与环境 | 覆盖无标签、`integration`、`wireinject`、`embed` 和多 OS 文件选择；备份恢复需 PATH 中有 PG 18 的 `pg_dump`/`psql`；时间戳断言对比库内读回值（Ent 内存纳秒值不可直接对比 PG 微秒值） |
@@ -355,9 +355,9 @@ make security
 | --- | --- | --- |
 | Vue | `3.5.42` | 修复 `@vue/server-renderer` 属性名 XSS |
 | `source-map-js` | `1.2.2`（`frontend/pnpm-workspace.yaml` 提升） | 修复 Vue 编译器与 i18n 引入的索引偏移 DoS |
-| Vue I18n / `@intlify/message-compiler` | 同固定 `11.4.16` | 修复 [GHSA-83rm-6c8r-g728](https://github.com/advisories/GHSA-83rm-6c8r-g728) `srcdoc` 转义；Composition API + Vite runtime + 默认 JIT，不设 `__INTLIFY_JIT_COMPILATION__`；升级后验证词条、占位符、HTML 转义、语言切换与锁文件清理 |
+| Vue I18n / `@intlify/message-compiler` | 同固定 `11.4.25` | 修复 [GHSA-83rm-6c8r-g728](https://github.com/advisories/GHSA-83rm-6c8r-g728) `srcdoc` 转义、[GHSA-9qc3-h48f-7h96](https://github.com/advisories/GHSA-9qc3-h48f-7h96) 未闭合属性绕过与 [GHSA-786j-gfwp-vhm5](https://github.com/advisories/GHSA-786j-gfwp-vhm5) 未闭合标签转义；Composition API + Vite runtime + 默认 JIT，不设 `__INTLIFY_JIT_COMPILATION__`；升级后验证词条、占位符、HTML 转义、语言切换与锁文件清理 |
 | `follow-redirects` | `1.16.1`（workspace override） | 修复 [GHSA-q3jh-wrc6-jgq8](https://github.com/advisories/GHSA-q3jh-wrc6-jgq8) 与 [GHSA-8r9p-f939-6h3c](https://github.com/advisories/GHSA-8r9p-f939-6h3c) 跨域重定向敏感头剥离 |
-| DOMPurify | `3.4.17`（直接依赖与 workspace override） | 修复 [GHSA-cg2g-xh64-v4q7](https://github.com/advisories/GHSA-cg2g-xh64-v4q7) 与 [GHSA-mrv2-3pqr-j5jr](https://github.com/advisories/GHSA-mrv2-3pqr-j5jr)；用于 Markdown、公告、支付说明和 SVG 清理，升级后验证清理与 SVG 滤镜保留 |
+| DOMPurify | `3.5.1`（直接依赖与 workspace override） | 修复 [GHSA-cg2g-xh64-v4q7](https://github.com/advisories/GHSA-cg2g-xh64-v4q7)、[GHSA-mrv2-3pqr-j5jr](https://github.com/advisories/GHSA-mrv2-3pqr-j5jr)、[GHSA-qm7q-q8h9-jg8q](https://github.com/advisories/GHSA-qm7q-q8h9-jg8q) 与 [GHSA-hrxw-jjj6-2g2j](https://github.com/advisories/GHSA-hrxw-jjj6-2g2j)；用于 Markdown、公告、支付说明和 SVG 清理，升级后验证清理与 SVG 滤镜保留 |
 | `ws` | `8.23.0`（workspace override） | 修复 [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr) 自动 pong 响应队列无界增长导致的内存耗尽 DoS（由 `fabric` 可选依赖 `jsdom` 引入） |
 
 ## 提交与文档

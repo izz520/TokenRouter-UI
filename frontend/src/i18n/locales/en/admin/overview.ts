@@ -329,8 +329,8 @@ export default {
     deleteUser: 'Delete User',
     deleteConfirmMessage:
       "Are you sure you want to delete user '{email}'? This action cannot be undone.",
-    searchPlaceholder: 'Search by email, username, notes, or API key...',
-    searchUsers: 'Search by email, username, notes, or API key',
+    searchPlaceholder: 'Search by ID, email, username, notes, or API key...',
+    searchUsers: 'Search by ID, email, username, notes, or API key',
     roleFilter: 'Role Filter',
     allRoles: 'All Roles',
     allStatus: 'All Status',
@@ -865,6 +865,53 @@ export default {
       stickyWeighted: 'Sticky weighting',
       subscriptionPriority: 'Subscription priority',
       stickyEscapeEnabled: 'Forced sticky switching',
+      priorityMode: 'Priority mode',
+      priorityModes: {
+        tieredSpillover: 'Tiered spillover (activate standby tiers on high load or degradation)',
+        weighted: 'Linear weighted pool (mix all priority tiers by weight)',
+      },
+      presetsTitle: 'Scene presets',
+      presetsHint:
+        'Pick a template that matches this group workload, or expand advanced parameters below to fine-tune individual weights.',
+      presets: {
+        codingAgentSticky: {
+          title: 'Coding agent sticky self-healing',
+          badge: 'Recommended',
+          description:
+            'Built for Claude Code and Codex CLI sessions. Preserves prompt cache affinity and rebinds quickly on repeated errors.',
+        },
+        lowLatencyLb: {
+          title: 'Low-latency load balance',
+          badge: 'Streaming',
+          description:
+            'Fits interactive apps and high-concurrency APIs, spreading traffic across fast healthy accounts.',
+        },
+        primaryStandby: {
+          title: 'Primary-standby spillover',
+          badge: 'Failover',
+          description:
+            'Keeps traffic on primary and subscription accounts until load reaches 85% or primary health degrades.',
+        },
+        custom: {
+          title: 'Custom parameters',
+          badge: 'Manual',
+          description:
+            'Adjust switches, EWMA smoothing factors, Top-K, and individual score weights directly.',
+        },
+      },
+      advancedToggleShow: 'Show raw weights and thresholds',
+      advancedToggleHide: 'Hide raw weights and thresholds',
+      previewTitle: 'Live group traffic split preview',
+      previewHint:
+        'Simulated from your current unsaved draft overrides and live runtime metrics. Switching presets or weights updates shares automatically.',
+      previewRefresh: 'Refresh snapshot',
+      previewLoading: 'Loading group candidate snapshot...',
+      previewEmpty: 'No schedulable providers are currently available in this group.',
+      previewPoolStates: {
+        active: 'Active pool',
+        standby_deferred: 'Standby tier',
+        degraded_probation: 'Degraded isolated',
+      },
       weightsTitle: 'Candidate scoring and Top-K',
       weightsHint:
         'Higher weights give that signal more influence. Leave a value blank to inherit it.',
@@ -953,6 +1000,7 @@ export default {
       kimi: 'Kimi',
       zhipu: 'Zhipu GLM',
       deepseek: 'DeepSeek',
+      minimax: 'MiniMax',
       jev: 'Jev',
     },
     deleteConfirm:
@@ -1084,6 +1132,18 @@ export default {
       forceUltrafast: 'Force Ultra Fast',
       forceOff: 'Force Fast / Ultra Fast off',
       hint: 'Force off removes Fast and Ultra Fast and prevents API keys from re-enabling them. API keys may disable a group-forced tier. Global filter, block, and force rules take precedence.',
+      allowedTiers: 'Allowed accelerated tiers',
+      allowPriority: 'Allow Fast (priority)',
+      allowPriorityHint: 'Allow the OpenAI Fast tier without affecting Flex or standard mode.',
+      allowUltrafast: 'Allow Ultra Fast (ultrafast)',
+      allowUltrafastHint:
+        'Allow the OpenAI Ultra Fast tier; when disabled, neither requests nor API keys in this group can select it.',
+      disallowedAction: 'When a disallowed tier is requested',
+      disallowedActionHint:
+        'Applies when at least one accelerated tier is disabled and policy is not Force off. Downgrade lowers Ultra Fast to Fast, or falls back to standard mode when Fast is also disabled.',
+      actionBlock: 'Reject request (HTTP 403)',
+      actionDowngrade: 'Downgrade to Fast',
+      actionFilter: 'Strip tier (fall back to standard)',
     },
     invalidRequestFallback: {
       title: 'Invalid Request Fallback Group',
