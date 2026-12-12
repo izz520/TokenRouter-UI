@@ -5,7 +5,7 @@
 ## 章节导航
 
 - [通用升级与回退规则](#通用升级与回退规则)：所有跨版本升级的共同步骤与停机边界。
-- [未发布与近期升级](#未发布与近期升级)：当前待发布变更及迁移 292 到 329 的详细步骤。
+- [未发布与近期升级](#未发布与近期升级)：当前待发布变更及迁移 292 到 339 的详细步骤。
 - [关键破坏性历史升级](#关键破坏性历史升级)：迁移 282 到 291 中涉及停机或结构大改的专题。
 - [更早历史迁移速查表](#更早历史迁移速查表)：迁移 234 到 281 的快速索引与已取代状态。
 
@@ -17,6 +17,37 @@
 4. 需要撤销数据库变更的回退必须停止新版本并恢复升级前备份（含对应的 Redis、配置与前端资源）；仅回退二进制或删除迁移记录不会撤销表结构变更。
 
 ## 未发布与近期升级
+
+### 迁移 339：图片输入单价
+
+1. 升级前检查共享价卡中 `image_input_price = 0` 的条目。升级后这些条目的图片输入免费。若要继续沿用文本输入价，请清空该字段。
+2. `339_provider_stats_image_input_price.sql` 为提供商成本价卡添加可空的 `image_input_price` 列。已有成本规则保留 `NULL`，历史使用记录和扣款不变。
+3. 升级后抽查含图片输入的请求，核对[图片输入单价](../interfaces/model_catalog_and_marketplace.md#媒体单价与特例规则)和缓存读取明细。回退到旧版后，旧版会忽略新增列，重新保存提供商成本规则会丢失该列的值。
+
+<a id="remove_batch_image_support"></a>
+### 迁移 338：批量图片协议与子系统下线
+
+- 变更要点：
+  - `338_remove_batch_image_support.sql` 从 `groups.allowed_protocols` 与 `groups.protocol_fallbacks` 剥离 `image_batches`、按剩余图片协议重算 `groups.allow_image_generation` 并写入 `scheduler_outbox` 的 `group_changed` 事件，从 `providers.credentials->'upstream_protocols'` 剥离 `gemini_batch_generate_content` 与 `vertex_batch_prediction` 并写入 `scheduler_outbox` 的 `provider_changed` 事件，删除 `batch_image_events`、`batch_image_items`、`batch_image_jobs` 三张表，以及 `groups.allow_batch_image_generation`、`pricing_configs.batch_image_discount_multiplier`、`pricing_configs.batch_image_hold_multiplier` 三列。历史 `usage_logs` 记录保持原样。
+  - `/v1/images/batches` 及其全部子路径（含无 `/v1` 前缀别名）返回 `404`；统一协议目录缩减至 27 项（26 个客户端入口与 1 个上游专用项 `qoder_chat`）。分组与价格配置管理接口、MCP 操作及计费设置面板同步移除批量图片相关字段，提供商 `tokenrouter-data` v2 归档导入自动剥离升级前导出的 Gemini/Vertex 批处理协议项，API Key 认证缓存快照版本同步递增以触发自动回源重建（当前版本以[提供商调度与缓存一致性](../architecture/provider_scheduling_and_cache.md#认证快照)为准）。
+  - 启动配置兼容：v1 配置升级时丢弃 `batch_image.*` 旧键；v2 配置文件若仍保留顶层 `batch_image` 段，进程加载时在内存裁剪并输出启动告警，不修改磁盘文件；`BATCH_IMAGE_*` 环境变量按已退役变量告警（见[已退役和改名的键](../interfaces/configuration.md#retired_and_renamed_keys)）。
+- 升级与回退：停机迁移前确认旧实例无在途批量图片作业并备份 PostgreSQL；迁移不触碰外部 GCS 存储桶与 Redis `batch_image:queue:*` 旧键，存量 GCS 作业对象与配置中的 `batch_image:` 块可在升级后按需清理。由于任务表与列已删除，回退旧版本须按通用规则停止新进程并恢复升级前数据库备份。
+
+### 迁移 333：分组级 Anthropic 提示词缓存策略并移除全局与提供商 TTL 覆写
+
+- 变更要点：
+  - `333_group_anthropic_cache_policy.sql` 为 `groups` 新增 `anthropic_cache_breakpoint_policy`（`VARCHAR(24) NOT NULL DEFAULT 'passthrough'`，允许 `passthrough` / `converted_only` / `inject_if_missing` / `rewrite`）、`anthropic_cache_breakpoint_mode`（`VARCHAR(16) NOT NULL DEFAULT 'explicit'`，允许 `explicit` / `top_level`）与 `anthropic_cache_ttl_policy`（`VARCHAR(20) NOT NULL DEFAULT 'follow_request'`，允许 `follow_request` / `5m` / `1h`），并删除系统设置表中的 `enable_anthropic_cache_ttl_1h_injection`、`rewrite_message_cache_control`，同时清理 `providers.extra` 中的 `cache_ttl_override_enabled` 与 `cache_ttl_override_target`。
+  - 网关移除响应侧与完成器侧的 5m/1h 计费分档覆写，新请求按上游实际返回的 5m/1h 缓存写入桶结算。`usage_logs.cache_ttl_overridden` 列保留用于只读展示历史记录，新请求固定为 `false`。
+  - API Key 认证缓存快照版本提升至 `51`，升级后旧快照自动回源重建。
+- 升级与回退：原有全局 `enable_anthropic_cache_ttl_1h_injection`、`rewrite_message_cache_control` 与提供商 `cache_ttl_override_*` 不会自动折算为分组策略。升级后所有分组默认 `passthrough` / `explicit` / `follow_request`，需按需在「分组编辑 -> 请求策略 -> Anthropic 特性策略」中配置（例如为 OpenAI Responses/Chat 转 Claude 启用 `converted_only`）。如需对强制 1h 写入按 5m 费率计费，请为对应分组关联的共享价格配置显式设置 `cache_write_1h_price`。若需撤销表结构或恢复已清理的旧配置键，按通用规则停止新版本并恢复升级前数据库备份。
+
+### 迁移 330 与 331：价格配置 Ultrafast 倍率、移除 Flex 档位与分组级 Anthropic 策略
+
+- 变更要点：
+  - `330_pricing_ultrafast_replace_flex.sql` 移除 `pricing_config_model_pricing.flex_multiplier`（含历史检查约束）并新增正数可空列 `ultrafast_multiplier`。价格配置编辑页、默认价格查询与模型广场同步将 Flex 替换为 Ultrafast；OpenAI 网关拒绝客户端提交 `service_tier: "flex"`（返回 400），历史 `usage_logs` 中已记录的 `flex` 字符串仍可安全展示。
+  - `331_group_anthropic_policy_remove_global_tier_policies.sql` 为 `groups` 新增 `anthropic_fast_policy`（`VARCHAR(20) NOT NULL DEFAULT 'filter'`，允许 `follow_request` / `force_fast` / `filter` / `block`）与 `anthropic_context_1m_policy`（`VARCHAR(20) NOT NULL DEFAULT 'pass'`，允许 `pass` / `filter` / `block`），并删除系统设置表中的全局 `openai_fast_policy_settings` 与 `beta_policy_settings` 记录。管理端移除全局 `/api/v1/admin/settings/beta-policy` 接口与设置页对应卡片，OpenAI 与 Anthropic 的加速/Beta 策略统一在「分组编辑 -> 请求策略」配置。
+  - API Key 认证缓存快照版本提升至 `50`，升级后旧快照自动回源重建。
+- 升级与回退：原有全局 `openai_fast_policy_settings` 与 `beta_policy_settings` 不会自动转换到各分组；升级后所有分组默认对 Anthropic Fast Mode 执行 `filter`、对 1M 上下文执行 `pass`，需按需在分组「请求策略」中调整。若需撤销表结构或恢复已删除的全局策略记录，按通用规则停止新版本并恢复升级前数据库备份。
 
 ### 迁移 329：分组 OpenAI 加速档位白名单与禁用动作
 
@@ -155,10 +186,9 @@
 - 回退限制：前后端需配套升级；旧编辑器保存可能清除引用，回退前需将引用展开为完整配置或移除并备份。
 
 <a id="batch_image_protocol_admission"></a>
-### 批量图片配置统一与用户页面移除（无数据库迁移）
+### 批量图片配置统一与用户页面移除（无数据库迁移，已由迁移 338 取代）
 
-- 变更要点：移除 `/batch-image` 与 `/docs/batch-image` 用户页，保留全部 `/v1/images/batches` API 与历史任务。`batch_image.enabled`、`queue_enabled`、`vertex_enabled` 及对应环境变量退役，改由分组 `allowed_protocols` 的 `image_batches` 与提供商原生协议控制新建准入（详见[已退役和改名的键](../interfaces/configuration.md#retired_and_renamed_keys)）。
-- 升级注意：此前仅靠全局开关关闭但协议已开放的部署，升级前需在协议配置中关闭该许可；自动选择合并两类后端按优先级升序、ID 升序排列。回退旧版需恢复旧启用开关。
+- 变更要点：当时移除 `/batch-image` 与 `/docs/batch-image` 用户页并保留 `/v1/images/batches` API，`batch_image.enabled`、`queue_enabled`、`vertex_enabled` 及对应环境变量退役，改由分组 `allowed_protocols` 的 `image_batches` 与提供商原生协议控制准入。后续迁移 `338` 已将 `/v1/images/batches` 全部路由、三项协议、任务表及顶层 `batch_image` 配置整体下线（见[迁移 338](#remove_batch_image_support)）。
 
 <a id="custom_video_pricing"></a>
 ### 迁移 299：自定义视频分辨率与长视频计费
@@ -275,7 +305,7 @@ WHERE p.platform = 'openai'
 | 242–245 | Grok 媒体/搜索/Voice 定价 | 整体升级；245 备份并清理非 Grok 视频配置至 `groups_video_price_backup_245` | 分组媒体价被 272/281 删除 |
 | 241 | OpenAI 提供商级长上下文开关下线 | 停机；删除触发器、函数与 `extra.openai_long_context_billing_enabled` | 有效 |
 | 238–240 | 通用高级调度器与优先级统一 | 停机；`scheduler_type` + `advanced_scheduler_overrides` 取代旧实验开关；240 删除 `provider_groups.priority`，统一用 `providers.priority` | 有效 |
-| 237 | API Key 结算模式与批量图片快照 | 整体升级；新增 `billing_mode`（默认 `auto`）与 `preferred_subscription_id` | 有效 |
+| 237 | API Key 结算模式与批量图片快照 | 整体升级；新增 `billing_mode`（默认 `auto`）与 `preferred_subscription_id` | `billing_mode` 有效；批量图片已由 338 下线 |
 | 236 | 上游声明倍率探测下线 | 停机；删除探测字段与设置，`/v1/sub2api/billing` 等路由返回 404 | 有效 |
 | 235 | 分组客户端协议 | 一次性切换；新增 `allowed_client_protocols`（库默认空数组 fail-closed） | 字段已由 273 改名 |
 | 234 | 自研异步图片任务下线 | 停机；删除自研异步图片路由与 `image_storage_config`，历史 S3/R2 对象需人工盘点清理 | 有效 |

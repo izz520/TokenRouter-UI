@@ -13,7 +13,7 @@
 
       <!-- Current source group. -->
       <div
-        class="rounded-surface border border-gray-200 bg-gray-50 p-3 dark:border-dark-600 dark:bg-dark-800"
+        class="rounded-surface border border-gray-200 bg-surface-subtle p-3 dark:border-dark-600"
       >
         <div class="flex items-center gap-2">
           <Icon name="shield" size="sm" class="text-purple-500" />
@@ -47,7 +47,7 @@
           class="flex cursor-pointer items-center gap-3 rounded-surface border-2 p-3 transition"
           :class="
             selectedGroupId === group.id
-              ? 'border-primary-400 bg-primary-50/50 dark:border-primary-500/15 dark:bg-primary-500/8 dark:text-primary-500'
+              ? 'border-black/30 bg-surface text-gray-900 dark:border-dark-400 dark:bg-surface-subtle dark:text-white'
               : 'border-gray-200 hover:border-gray-300 dark:border-dark-600 dark:hover:border-dark-500'
           "
         >
@@ -56,11 +56,11 @@
             class="flex h-5 w-5 items-center justify-center rounded-full border-2 transition"
             :class="
               selectedGroupId === group.id
-                ? 'border-primary-500 bg-primary-500'
+                ? 'border-gray-900 bg-gray-900 dark:border-dark-50 dark:bg-dark-50'
                 : 'border-gray-300 dark:border-dark-500'
             "
           >
-            <div v-if="selectedGroupId === group.id" class="h-2 w-2 rounded-full bg-white"></div>
+            <div v-if="selectedGroupId === group.id" class="h-2 w-2 rounded-full bg-surface"></div>
           </div>
           <div class="flex-1">
             <GroupBadge
@@ -76,9 +76,7 @@
       </div>
 
       <!-- Empty destination catalog. -->
-      <div v-else class="py-6 text-center text-sm text-gray-400">
-        {{ t('admin.users.noOtherGroups') }}
-      </div>
+      <EmptyState v-else compact icon-name="layers" :title="t('admin.users.noOtherGroups')" />
     </div>
 
     <template #footer>
@@ -113,6 +111,7 @@ import { adminAPI } from '@/api/admin'
 import type { AdminUser } from '@/api/admin/users.types'
 import type { AdminGroup } from '@/api/groups.types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import Icon from '@/components/icons/Icon.vue'
 

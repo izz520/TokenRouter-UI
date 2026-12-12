@@ -770,12 +770,6 @@ export default {
       claudeOAuthSystemPromptBlocksPlaceholder: `{'{"blocks":[{"type":"text","text":"{billing_header}"},{"type":"text","text":"{claude_code_system_prompt}"},{"type":"text","text":"{claude_code_expansion_prompt}","cache_control":true}]}'}`,
       claudeOAuthSystemPromptBlocksHint:
         "Supports {'{'}billing_header{'}'}, {'{'}cc_version{'}'}, {'{'}fp{'}'}, {'{'}claude_code_system_prompt{'}'}, and {'{'}claude_code_expansion_prompt{'}'}; leave empty for the built-in three blocks.",
-      anthropicCacheTTL1hInjection: 'Anthropic Cache TTL Injection',
-      anthropicCacheTTL1hInjectionHint:
-        'When enabled, existing ephemeral cache_control blocks in Anthropic OAuth/Setup Token request bodies are forced to 1h; response usage is billed back as 5m by default, with provider-level TTL billing override taking priority.',
-      rewriteMessageCacheControl: 'Rewrite Message Cache Breakpoints',
-      rewriteMessageCacheControlHint:
-        'Default off: preserve client cache_control on message content blocks. When enabled, client breakpoints are stripped and proxy breakpoints are injected for clients that do not manage caching themselves.',
       clientDatelineNormalization: 'Client Dateline Normalization',
       clientDatelineNormalizationHint:
         'Default on. Rewrites the "Today\'s date is …" sentence in Anthropic OAuth/Setup Token requests back to a canonical ASCII apostrophe and hyphen date format, erasing steganographic fingerprint bits some clients inject when they detect a non-official base URL. Applies to system prompts and <system-reminder> blocks only; API-Key providers are unaffected.',
@@ -1470,94 +1464,6 @@ export default {
       addPattern: 'Add Pattern',
       saveFailed: 'Failed to save rectifier settings',
     },
-    betaPolicy: {
-      title: 'Beta Policy',
-      description:
-        'How to handle Beta features when configuring the forwarding of Anthropic API requests. Applicable only to the /v1/messages endpoint.',
-      action: 'Action',
-      actionPass: 'Pass (transparent)',
-      actionFilter: 'Filter (remove)',
-      actionBlock: 'Block (reject)',
-      scope: 'Scope',
-      scopeAll: 'All providers',
-      scopeOAuth: 'OAuth only',
-      scopeAPIKey: 'API Key only',
-      scopeBedrock: 'Bedrock only',
-      errorMessage: 'Error message',
-      errorMessagePlaceholder: 'Custom error message when blocked',
-      errorMessageHint: 'Leave empty for default message',
-      saveFailed: 'Failed to save beta policy settings',
-      modelWhitelist: 'Model Whitelist',
-      modelWhitelistHint:
-        'Leave empty to apply to all models. Supports exact match and wildcard prefix (e.g., claude-opus-*)',
-      modelPatternPlaceholder: 'e.g., claude-opus-* or claude-opus-4-6',
-      addModelPattern: 'Add model pattern',
-      removePattern: 'Remove',
-      fallbackAction: 'Fallback Action',
-      fallbackActionHint: 'Action for models not matching the whitelist',
-      fallbackErrorMessagePlaceholder:
-        'Custom error message when non-whitelisted models are blocked',
-      quickPresets: 'Quick Presets',
-      presetOpusOnly: 'Opus only for 1M',
-      presetOpusOnlyDesc: 'Pass for Opus, filter others',
-      commonPatterns: 'Common patterns',
-    },
-    openaiFastPolicy: {
-      title: 'OpenAI Fast/Flex Policy',
-      description:
-        'Intercept, filter, or pass OpenAI fast(priority), ultrafast, or flex requests based on the request body service_tier field. Applies to the OpenAI gateway only.',
-      empty: 'No rules configured. Click the button below to add one.',
-      ruleHeader: 'Rule #{index}',
-      removeRule: 'Remove rule',
-      addRule: 'Add rule',
-      saveHint:
-        'Saved together with system settings (click the global Save button at the bottom of the page).',
-      serviceTier: 'service_tier match',
-      tierAll: 'All tier values',
-      tierPriority: 'priority (fast)',
-      tierUltrafast: 'ultrafast',
-      tierFlex: 'flex',
-      action: 'Action',
-      actionPass: 'Pass (keep service_tier)',
-      actionFilter: 'Filter (remove service_tier)',
-      actionForcePriority: 'Force priority (fast)',
-      actionForceUltrafast: 'Force Ultra Fast (ultrafast)',
-      actionBlock: 'Block (reject request)',
-      scope: 'Scope',
-      scopeAll: 'All providers',
-      scopeOAuth: 'OAuth only',
-      scopeAPIKey: 'API Key only',
-      scopeBedrock: 'Bedrock only',
-      userIds: 'Specific users',
-      userIdsHint:
-        'Type any part of a user email to search. Leave empty to apply to all TokenRouter users. Selected users match requests from their API keys and take precedence over global rules.',
-      userSearchPlaceholder: 'Search by user email',
-      userSearchEmpty: 'No matching users found',
-      userDeleted: '(deleted)',
-      userIdFallback: 'User #{id}',
-      removeUser: 'Remove user',
-      errorMessage: 'Error message',
-      errorMessagePlaceholder: 'Custom error message when blocked',
-      errorMessageHint: 'Leave empty for the default message.',
-      modelWhitelist: 'Target models',
-      modelWhitelistHint:
-        'Models in this list use Action; models outside it use Other models action. Leave empty to apply Action to all models. Supports exact matches and wildcard prefixes (e.g., gpt-5.6*).',
-      modelPatternPlaceholder: 'e.g., gpt-5.6-sol or gpt-5.6*',
-      addModelPattern: 'Add target model',
-      fallbackAction: 'Other models action',
-      fallbackActionHint: 'Applies only to models outside the target list.',
-      fallbackErrorMessagePlaceholder: 'Custom error message when other models are blocked',
-      summaryTargetModels: 'Target models',
-      summaryAllModels: 'All models',
-      summaryOtherModels: 'Other models',
-      summaryAction: {
-        pass: 'Pass',
-        filter: 'Filter',
-        block: 'Block',
-        force_priority: 'Force priority',
-        force_ultrafast: 'Force Ultra Fast',
-      },
-    },
     emailOAuth: {
       title: 'Email OAuth Sign-in',
       description:
@@ -1761,6 +1667,26 @@ export default {
     usageRecords: {
       title: 'Usage Records',
       description: 'Settings for usage and failed-request records visible to end users.',
+    },
+    chatCostGuard: {
+      title: 'Chat Cost Guard',
+      description:
+        'Estimate chat request cost before forwarding and hold the estimate in Redis while requests run to limit balance overdraft.',
+      enabled: 'Enable Chat Cost Guard',
+      enabledHint:
+        'When enabled, text and Gemini generation requests check single-request cost caps and reserve an estimated hold while in flight.',
+      maxRequestCost: 'Max Single-Request Cost',
+      maxRequestCostHint:
+        'Reject requests whose estimated cost exceeds this cap. Set to 0 to disable the per-request cap.',
+      overdraftTolerance: 'Overdraft Tolerance',
+      overdraftToleranceHint:
+        'Extra balance headroom allowed for concurrent holds before rejecting new requests. Default is 10.',
+      estimateMultiplier: 'Estimate Multiplier',
+      estimateMultiplierHint:
+        'Scale factor applied to the pre-flight cost estimate (range 0.1 to 5.0, default 1.0). Higher values reserve more headroom.',
+      maxRequestCostError: 'Max single-request cost must be a non-negative number',
+      overdraftToleranceError: 'Overdraft tolerance must be a non-negative number',
+      estimateMultiplierError: 'Estimate multiplier must be between 0.1 and 5.0',
     },
     user_error_view: {
       label: 'Allow users to view their own error requests',

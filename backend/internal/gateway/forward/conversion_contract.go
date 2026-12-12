@@ -9,15 +9,22 @@ import (
 )
 
 // conversion_contract.go defines adapter operations and upstream response
-// handles for sending OpenAI client requests through Anthropic, Vertex, and
-// Bedrock Messages targets. Conversion always requests an upstream stream, then
-// selects event output or buffered JSON using the client's original stream
-// setting while delegating transport, credentials, and health checks to ports.
+// handles for sending OpenAI and Gemini client requests through Anthropic,
+// Vertex, and Bedrock Messages targets. Conversion always requests an upstream
+// stream, then selects event output or buffered JSON using the client's
+// original stream setting while delegating transport, credentials, and health
+// checks to ports.
 
-// ConversionInput selects provider preparation rules before the converted request is exchanged.
+// ConversionInput selects provider preparation rules and optional out-of-band
+// client metadata before the converted request is exchanged.
 type ConversionInput struct {
 	OAuth   bool // OAuth mimic eligibility
 	Bedrock bool // AWS Bedrock route and EventStream mode
+	// ClientModel and MappedModel supply URL-routed logical and group-mapped
+	// model names when the raw client JSON omits a top-level model field.
+	ClientModel  string // out-of-band requested client model name
+	MappedModel  string // out-of-band group-mapped model name
+	ClientStream *bool  // out-of-band client streaming mode override
 }
 
 // ErrorDecision holds provider policy choices consumed before client error display.
@@ -75,18 +82,18 @@ type ConvertedMessagesPorts interface {
 	// preparation to converted Messages bytes when OAuth mimicry is enabled.
 	// Implementations retain tool-name restoration state for ReadConverted.
 	Mimic(context.Context, []byte, json.RawMessage, string) []byte
-	// CacheLimit enforces Anthropic total cache-control breakpoint limits after
-	// optional OAuth mimicry and before Build injects one-hour cache lifetimes.
-	// In-limit payloads return unchanged, and returned bytes feed Build directly.
-	CacheLimit([]byte) []byte
+	// CachePolicy applies group Anthropic prompt-cache breakpoint placement,
+	// four-breakpoint limit enforcement, and ephemeral TTL rewriting after
+	// optional OAuth mimicry and before Build constructs the upstream request.
+	CachePolicy(context.Context, []byte, string) []byte
 	// Credential resolves and stores provider authentication (OAuth, Setup Token,
 	// API Key, Vertex token, or Bedrock SigV4/API-key credentials) before Build.
 	// Resolution errors stop conversion before building or sending the request.
 	Credential(context.Context) error
 	// Build applies final model-attribute parameters, wire effort stripping, and
-	// 1h cache TTL injection before constructing the Anthropic, Vertex, or Bedrock
-	// HTTP request. Returned wire bytes supply fast-tier speed attribution only
-	// when the target platform supports Anthropic fast mode.
+	// fallback group prompt-cache policy before constructing the Anthropic,
+	// Vertex, or Bedrock HTTP request. Returned wire bytes supply fast-tier speed
+	// attribution only when the target platform supports Anthropic fast mode.
 	Build(context.Context, []byte, string, bool, bool) ([]byte, error)
 	// Send dispatches the request retained by Build and returns response status
 	// and cleanup handles. Transport errors close any returned body before

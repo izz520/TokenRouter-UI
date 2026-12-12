@@ -177,12 +177,14 @@ type APIKeyAuthGroupSnapshot struct {
 	SessionIsolationEnabled bool `json:"session_isolation_enabled"`
 	// group image generation allowance.
 	AllowImageGeneration bool `json:"allow_image_generation"`
-	// group batch-image submission allowance.
-	AllowBatchImageGeneration bool `json:"allow_batch_image_generation"`
 	// copied model and feature policy.
 	RoutingPolicy routing.GroupRoutingPolicy `json:"routing_policy"`
-	// restricted client admission flag.
-	ClaudeCodeOnly bool `json:"claude_code_only"`
+	// ClaudeCodeOnly and ClaudeCodeAllowedClients carry the group's official
+	// Claude Code client restriction and permitted launch surfaces.
+	// ClaudeCodeAllowedClients is serialized without omitempty so an explicit
+	// empty slice remains distinct from nil during shared cache decoding.
+	ClaudeCodeOnly           bool                            `json:"claude_code_only"`            // restricted client admission flag
+	ClaudeCodeAllowedClients []protocol.ClaudeCodeClientType `json:"claude_code_allowed_clients"` // permitted Claude Code client surfaces
 	// restricted-client fallback group identifier.
 	FallbackGroupID *int64 `json:"fallback_group_id,omitempty"`
 	// FallbackGroupIDOnInvalidRequest identifies invalid-request fallback group
@@ -222,6 +224,14 @@ type APIKeyAuthGroupSnapshot struct {
 	// disallowed accelerated tiers.
 	OpenAIFastAllowedTiers     []string `json:"openai_fast_allowed_tiers"`               // copied permitted accelerated tier set
 	OpenAIFastDisallowedAction string   `json:"openai_fast_disallowed_action,omitempty"` // disallowed accelerated tier action
+	// AnthropicFastPolicy, AnthropicContext1MPolicy, and the Anthropic cache
+	// fields carry the group's Anthropic Fast Mode, 1M Context, prompt-cache
+	// breakpoint, and cache TTL policies into request admission.
+	AnthropicFastPolicy            string `json:"anthropic_fast_policy,omitempty"`             // configured Anthropic Fast Mode policy
+	AnthropicContext1MPolicy       string `json:"anthropic_context_1m_policy,omitempty"`       // configured Anthropic 1M Context policy
+	AnthropicCacheBreakpointPolicy string `json:"anthropic_cache_breakpoint_policy,omitempty"` // configured Anthropic cache breakpoint policy
+	AnthropicCacheBreakpointMode   string `json:"anthropic_cache_breakpoint_mode,omitempty"`   // configured Anthropic cache breakpoint mode
+	AnthropicCacheTTLPolicy        string `json:"anthropic_cache_ttl_policy,omitempty"`        // configured Anthropic cache TTL policy
 	// configured default mapped model.
 	DefaultMappedModel string `json:"default_mapped_model,omitempty"`
 	// copied model-list display configuration.

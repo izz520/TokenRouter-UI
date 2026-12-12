@@ -14,6 +14,7 @@ import (
 	"go.uber.org/zap"
 
 	forwardcore "github.com/TokenFlux/TokenRouter/internal/gateway/forward"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/requeststate"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/convert"
 	"github.com/TokenFlux/TokenRouter/internal/protocol/ir"
@@ -90,21 +91,17 @@ func (f *fakeConvertedAnthropicPorts) FilterSearch(body []byte, _ string) []byte
 	return body
 }
 
-// CacheLimit records Anthropic cache breakpoint enforcement and runs EnforceCacheControlLimit.
-func (f *fakeConvertedAnthropicPorts) CacheLimit(body []byte) []byte {
-	f.phases = append(f.phases, "cache_limit")
-	return anthropicupstream.EnforceCacheControlLimit(body)
-}
-
 // PrepareModel records model-attribute preparation in f.phases and returns body unchanged.
 func (f *fakeConvertedAnthropicPorts) PrepareModel(_ context.Context, body []byte, _ string) ([]byte, error) {
 	f.phases = append(f.phases, "prepare_model")
 	return body, nil
 }
 
-// CacheTTL records 1h cache TTL evaluation and injects 1h when f.force1h is set.
-func (f *fakeConvertedAnthropicPorts) CacheTTL(_ context.Context, body []byte, _ string) []byte {
-	f.phases = append(f.phases, "cache_ttl")
+// CachePolicy records Anthropic cache policy execution, enforces the four-slot
+// limit, and injects 1h TTLs when f.force1h is set.
+func (f *fakeConvertedAnthropicPorts) CachePolicy(_ context.Context, body []byte, _ string) []byte {
+	f.phases = append(f.phases, "cache_policy")
+	body = anthropicupstream.EnforceCacheControlLimit(body)
 	if f.force1h {
 		return anthropicupstream.InjectAnthropicCacheControlTTL1h(body)
 	}
@@ -215,9 +212,10 @@ func (*fakeConvertedAnthropicPorts) ConvertedOutputOptions(*http.Response, proto
 
 // TestForwardConvertedAnthropic_OrderCacheTTLSigRetryAndCarrierDispatch
 // exercises ForwardConvertedAnthropic across Responses and Chat inputs
-// alongside strict Mimic -> CacheLimit -> PrepareModel -> CacheTTL ordering.
-// It also confirms cross-Claude-model signature 400 lossless stripping retries
-// and DropTemperature dialect rules on compatible passback endpoints.
+// alongside strict Mimic -> FilterSearch -> PrepareModel -> CachePolicy
+// ordering. It also confirms cross-Claude-model signature 400 lossless
+// stripping retries and DropTemperature dialect rules on compatible passback
+// endpoints.
 func TestForwardConvertedAnthropic_OrderCacheTTLSigRetryAndCarrierDispatch(t *testing.T) {
 	t.Run("oauth_mimic_cache_limit_prepare_model_1h_ttl_and_signature_400_retry", func(t *testing.T) {
 		carrier, err := ir.FormatCarrier(ir.Carrier{
@@ -254,11 +252,11 @@ func TestForwardConvertedAnthropic_OrderCacheTTLSigRetryAndCarrierDispatch(t *te
 		require.Equal(t, 1, ports.sigRetries)
 		require.Len(t, ports.sentBodies, 2)
 
-		// Verify strict Mimic -> CacheLimit -> PrepareModel -> CacheTTL order on both dispatches.
+		// Verify strict Mimic -> FilterSearch -> PrepareModel -> CachePolicy order on both dispatches.
 		require.Equal(t, []string{
-			"mimic", "filter_search", "cache_limit", "prepare_model", "cache_ttl", "send",
+			"mimic", "filter_search", "prepare_model", "cache_policy", "send",
 			"observe_sig_retry",
-			"mimic", "filter_search", "cache_limit", "prepare_model", "cache_ttl", "send",
+			"mimic", "filter_search", "prepare_model", "cache_policy", "send",
 		}, ports.phases)
 
 		// Both dispatches carry the 1h TTL injected onto Mimic's tools breakpoint;
@@ -293,5 +291,27 @@ func TestForwardConvertedAnthropic_OrderCacheTTLSigRetryAndCarrierDispatch(t *te
 		require.False(t, gjson.GetBytes(ports.sentBodies[0], "temperature").Exists(), "DropTemperature dialect rule must strip temperature")
 		require.Equal(t, "gpt-4o", gjson.GetBytes(ports.sink.buf.Bytes(), "model").String())
 		require.Equal(t, "done", gjson.GetBytes(ports.sink.buf.Bytes(), "choices.0.message.content").String())
+	})
+
+	t.Run("gemini_out_of_band_model_and_stream", func(t *testing.T) {
+		geminiBody := []byte(`{"contents":[{"role":"user","parts":[{"text":"hello"}]}]}`)
+		ports := &fakeConvertedAnthropicPorts{
+			profile:       MessagesProfile{Profile: Profile{Platform: "kimi"}, ID: 93},
+			upstreamModel: "kimi-k2.5",
+			dialect: convert.Dialect{
+				Tools:            convert.ToolSupportFunction,
+				ToolNameMaxBytes: 128,
+			},
+		}
+		ctx := requeststate.WithClientModel(context.Background(), "gemini-2.5-pro")
+		ctx = requeststate.WithClientStream(ctx, false)
+
+		res, err := ForwardConvertedAnthropic(ctx, protocol.ProtocolGeminiGenerateContent, geminiBody, "kimi-k2.5", ports)
+		require.NoError(t, err)
+		require.NotNil(t, res)
+		require.Len(t, ports.sentBodies, 1)
+		require.Equal(t, "kimi-k2.5", gjson.GetBytes(ports.sentBodies[0], "model").String())
+		require.Equal(t, "gemini-2.5-pro", gjson.GetBytes(ports.sink.buf.Bytes(), "modelVersion").String())
+		require.Equal(t, "done", gjson.GetBytes(ports.sink.buf.Bytes(), "candidates.0.content.parts.0.text").String())
 	})
 }

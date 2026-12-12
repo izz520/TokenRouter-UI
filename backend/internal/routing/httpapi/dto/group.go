@@ -41,17 +41,18 @@ type Group struct {
 	// assignment belongs to another group.
 	SessionIsolationEnabled bool `json:"session_isolation_enabled"` // cross-group session isolation flag
 
-	// AllowImageGeneration and AllowBatchImageGeneration mirror image admission
-	// derived from protocol settings for internal compatibility consumers. Both
-	// fields are excluded from serialized Group responses.
-	AllowImageGeneration      bool `json:"-"` // derived image permission mirror
-	AllowBatchImageGeneration bool `json:"-"` // derived image-batch permission mirror
+	// AllowImageGeneration mirrors image admission derived from protocol settings
+	// for internal compatibility consumers and is excluded from serialized Group
+	// responses.
+	AllowImageGeneration bool `json:"-"` // derived image permission mirror
 
-	// ClaudeCodeOnly and FallbackGroupID describe the Claude Code restriction
-	// and its alternate group for rejected clients. A nil FallbackGroupID leaves
-	// that alternate group unconfigured.
-	ClaudeCodeOnly  bool   `json:"claude_code_only"`  // Claude Code client restriction
-	FallbackGroupID *int64 `json:"fallback_group_id"` // client restriction fallback group
+	// ClaudeCodeOnly, ClaudeCodeAllowedClients, and FallbackGroupID describe the
+	// Claude Code restriction, its permitted official launch surfaces, and its
+	// alternate group for rejected clients. A nil FallbackGroupID leaves that
+	// alternate group unconfigured.
+	ClaudeCodeOnly           bool                            `json:"claude_code_only"`            // Claude Code client restriction
+	ClaudeCodeAllowedClients []protocol.ClaudeCodeClientType `json:"claude_code_allowed_clients"` // permitted Claude Code client surfaces
+	FallbackGroupID          *int64                          `json:"fallback_group_id"`           // client restriction fallback group
 	// FallbackGroupIDOnInvalidRequest supplies the alternate group for
 	// qualifying invalid Anthropic requests; nil leaves that recovery selection
 	// unconfigured.
@@ -132,6 +133,15 @@ type AdminGroup[A any] struct {
 	// administrators while staying absent from public Group responses.
 	OpenAIFastAllowedTiers     []string `json:"openai_fast_allowed_tiers"`     // effective permitted accelerated tier set
 	OpenAIFastDisallowedAction string   `json:"openai_fast_disallowed_action"` // effective disallowed accelerated tier action
+	// AnthropicFastPolicy, AnthropicContext1MPolicy, and the Anthropic cache
+	// fields expose the group's Anthropic Fast Mode, 1M Context, prompt-cache
+	// breakpoint, and cache TTL policies to administrators while staying absent
+	// from public Group responses.
+	AnthropicFastPolicy            string `json:"anthropic_fast_policy"`             // effective Anthropic Fast Mode policy
+	AnthropicContext1MPolicy       string `json:"anthropic_context_1m_policy"`       // effective Anthropic 1M Context policy
+	AnthropicCacheBreakpointPolicy string `json:"anthropic_cache_breakpoint_policy"` // effective Anthropic cache breakpoint policy
+	AnthropicCacheBreakpointMode   string `json:"anthropic_cache_breakpoint_mode"`   // effective Anthropic cache breakpoint mode
+	AnthropicCacheTTLPolicy        string `json:"anthropic_cache_ttl_policy"`        // effective Anthropic cache TTL policy
 
 	SchedulerType string `json:"scheduler_type"` // provider scheduler selection
 	// AdvancedSchedulerOverrides contains optional advanced scheduling values;

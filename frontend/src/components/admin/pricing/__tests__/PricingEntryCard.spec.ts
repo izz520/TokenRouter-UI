@@ -30,7 +30,7 @@ function makeEntry(overrides: Partial<PricingFormEntry> = {}): PricingFormEntry 
     price_multiplier: null,
     fast_mode_multiplier: 2,
     fast_multiplier: null,
-    flex_multiplier: null,
+    ultrafast_multiplier: null,
     input_price: 1,
     output_price: 2,
     cache_write_price: null,
@@ -67,6 +67,18 @@ function mountCard(showFastModeMultiplier: boolean) {
 }
 
 describe('PricingEntryCard', () => {
+  // An empty image input field explains how to inherit the text rate. Entering zero must
+  // publish a free image rate without changing the independent image output field.
+  it('图片输入提示留空继承文本价，允许填写零价', async () => {
+    const wrapper = mountCard(true)
+    const input = wrapper.get('input[placeholder="留空使用文本输入价格，填 0 免费"]')
+    await input.setValue('0')
+    expect(wrapper.emitted('update')?.[0]?.[0]).toMatchObject({
+      image_input_price: '0',
+      image_output_price: null,
+    })
+  })
+
   // The card is mounted with the legacy Fast control enabled and disabled. The multiplier input
   // appears only for the configured display option used by its parent.
   it('仅在显式启用时展示 Fast 模式倍率输入框', () => {
@@ -112,8 +124,8 @@ describe('PricingEntryCard', () => {
   })
 
   // Tier multiplier controls are enabled for the price card. The rendered form exposes both
-  // Fast and Flex inputs so each service tier can be configured independently.
-  it('启用价卡层级倍率时展示 Fast 与 Flex 输入', () => {
+  // Fast and Ultrafast inputs so each service tier can be configured independently.
+  it('启用价卡层级倍率时展示 Fast 与 Ultrafast 输入', () => {
     const wrapper = mount(PricingEntryCard, {
       props: {
         entry: makeEntry(),
@@ -123,7 +135,7 @@ describe('PricingEntryCard', () => {
       global: { stubs: { Icon: true, IntervalRow: true, ModelTagInput: true, Select: true } },
     })
     expect(wrapper.find('[data-testid="fast-multiplier"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="flex-multiplier"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="ultrafast-multiplier"]').exists()).toBe(true)
   })
 
   // Each billing mode adds and edits an empty interval before removing it. Required styling

@@ -12,8 +12,6 @@ import (
 	dbent "github.com/TokenFlux/TokenRouter/ent"
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
 	"github.com/TokenFlux/TokenRouter/internal/app/lifecycle"
-	"github.com/TokenFlux/TokenRouter/internal/batchimage"
-	batchpostgres "github.com/TokenFlux/TokenRouter/internal/batchimage/postgres"
 	"github.com/TokenFlux/TokenRouter/internal/billing"
 	billingpostgres "github.com/TokenFlux/TokenRouter/internal/billing/postgres"
 	"github.com/TokenFlux/TokenRouter/internal/billing/pricing"
@@ -21,6 +19,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/config"
 	"github.com/TokenFlux/TokenRouter/internal/creative"
 	creativepostgres "github.com/TokenFlux/TokenRouter/internal/creative/postgres"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/admission"
 	gatewayprovider "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
 	"github.com/TokenFlux/TokenRouter/internal/gateway/provider/modelidentity"
 	identitypostgres "github.com/TokenFlux/TokenRouter/internal/identity/postgres"
@@ -73,16 +72,13 @@ func provideBillingSubscriptions(groups *routingpostgres.GroupStore, repo billin
 }
 
 // provideSettlementStore binds funds persistence and task participants to the
-// application SQL pool. Creative and batch-image participants receive the
-// transaction selected by SettlementStore, while provider quota changes use the
-// same transactional outbox callback.
+// application SQL pool. Creative task participants receive the transaction
+// selected by SettlementStore, while provider quota changes use the same
+// transactional outbox callback.
 func provideSettlementStore(db *sql.DB, calendar timezone.Calendar) *billingpostgres.SettlementStore {
 	return billingpostgres.NewSettlementStore(db, calendar, schedulerpostgres.EnqueueProviderQuotaChangedInTx, billingpostgres.TaskProjectionFactories{
 		creative.FundingScope: func(tx *sql.Tx, ref billing.TaskReference) billingpostgres.TaskProjection {
 			return creativepostgres.NewFundingParticipant(tx, ref.ID)
-		},
-		batchimage.FundingScope: func(tx *sql.Tx, ref billing.TaskReference) billingpostgres.TaskProjection {
-			return batchpostgres.NewFundingParticipant(tx, ref.ID)
 		},
 	})
 }
@@ -159,4 +155,29 @@ func provideBillingPriceResolver(modelConfigs *routing.PricingConfigService, cal
 	return billing.NewPriceResolver(modelConfigs, calculator, modelidentity.Identity, func(model string, err error) {
 		slog.DebugContext(context.Background(), "model catalog pricing unavailable", "model", model, "error", err)
 	}, gatewayprovider.ProviderStatsSource{Service: modelConfigs})
+}
+
+// provideCostHoldStore creates the Redis-backed store for per-request chat cost holds.
+func provideCostHoldStore(rdb *redis.Client) billing.CostHoldStore {
+	return billingredis.NewCostHoldStore(rdb)
+}
+
+// provideCostHoldManager wires balance and subscription soft-hold admission to
+// Redis storage and billing eligibility.
+func provideCostHoldManager(store billing.CostHoldStore, eligibility *billing.Eligibility) *billing.CostHoldManager {
+	return billing.NewCostHoldManager(store, eligibility, 0, logging.LegacyPrintf)
+}
+
+// provideCostGuardSettingsRuntime caches global chat cost guard settings from
+// the shared settings store with generation-guarded publication.
+func provideCostGuardSettingsRuntime(store *settingscore.Store) *billing.CostGuardSettingsRuntime {
+	return billing.NewCostGuardSettingsRuntime(store, func(msg string, args ...any) {
+		slog.Warn(msg, args...)
+	})
+}
+
+// provideChatCostGuard assembles the gateway pre-flight chat cost estimator and
+// concurrent soft-hold guard.
+func provideChatCostGuard(holds *billing.CostHoldManager, settings *billing.CostGuardSettingsRuntime) *admission.ChatCostGuard {
+	return admission.NewChatCostGuard(holds, settings)
 }

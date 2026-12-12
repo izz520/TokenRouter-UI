@@ -45,12 +45,13 @@ export interface GroupBadgeColorInput {
  * recognizable provider brand, platform, model family, or protocol family.
  */
 const NEUTRAL_GROUP_BADGE_CLASS =
-  'ring-1 ring-inset bg-gray-100 text-gray-900 ring-gray-200 dark:bg-dark-800 dark:text-dark-50 dark:ring-dark-600'
+  'ring-1 ring-inset bg-surface-subtle text-gray-900 ring-black/8 dark:text-dark-50 dark:ring-dark-600'
 
 /**
  * GROUP_TONE_CLASSES pairs soft light surfaces and translucent dark surfaces with crisp
  * inset rings so each provider family stays distinct in both light and dark modes.
  */
+// check-ui-allow: the Grok brand swatch uses a monochrome palette.
 const GROUP_TONE_CLASSES: Record<GroupBadgeTone, string> = {
   amber:
     'ring-1 ring-inset bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/30',

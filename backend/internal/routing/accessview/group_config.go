@@ -58,14 +58,16 @@ type GroupConfig struct {
 	// target. Gateway callers supply that identity and the target group's flag.
 	SessionIsolationEnabled bool
 
-	AllowImageGeneration      bool // legacy image-generation permission
-	AllowBatchImageGeneration bool // legacy batch-generation permission
+	AllowImageGeneration bool // legacy image-generation permission
 
-	// ClaudeCodeOnly triggers client checks before selection; FallbackGroupID
-	// supplies the next group when the client is rejected. The entry reauthorizes
-	// a selected target group before execution.
-	ClaudeCodeOnly  bool   // Claude Code client restriction
-	FallbackGroupID *int64 // client-restriction fallback group
+	// ClaudeCodeOnly, ClaudeCodeAllowedClients, and FallbackGroupID govern
+	// restricted-client admission; FallbackGroupID supplies the next group when
+	// the client is rejected. Nil ClaudeCodeAllowedClients permits all five
+	// official surfaces for legacy in-memory fixtures, while the entry
+	// reauthorizes a selected target group before execution.
+	ClaudeCodeOnly           bool                            // Claude Code client restriction
+	ClaudeCodeAllowedClients []protocol.ClaudeCodeClientType // permitted official Claude Code surfaces
+	FallbackGroupID          *int64                          // client-restriction fallback group
 	// FallbackGroupIDOnInvalidRequest supplies the configured target for invalid
 	// Anthropic requests. Its entry consumer determines whether the specific
 	// failure permits this fallback.
@@ -109,12 +111,23 @@ type GroupConfig struct {
 	ForceOpenAIFast  bool
 	OpenAIFastPolicy string // selected OpenAI acceleration policy
 	// OpenAIFastAllowedTiers and OpenAIFastDisallowedAction restrict priority and
-	// ultrafast tiers on OpenAI routes without affecting flex or standard tiers.
-	// Nil OpenAIFastAllowedTiers resolves to priority only (or both priority and
+	// ultrafast tiers on OpenAI routes without affecting standard tiers. Nil
+	// OpenAIFastAllowedTiers resolves to priority only (or both priority and
 	// ultrafast for force_ultrafast), while a non-nil empty slice disallows both;
 	// empty OpenAIFastDisallowedAction resolves to downgrade during normalization.
 	OpenAIFastAllowedTiers     []string // permitted accelerated tier identifiers
 	OpenAIFastDisallowedAction string   // disallowed accelerated tier action
+	// AnthropicFastPolicy, AnthropicContext1MPolicy, and the Anthropic cache
+	// fields control Anthropic Fast Mode, 1M Context beta headers, prompt-cache
+	// breakpoint injection, and cache TTL rewrites on Messages routes. Empty
+	// values resolve to filter for Fast Mode, pass for 1M Context, passthrough
+	// for cache breakpoints, explicit for breakpoint mode, and follow_request
+	// for cache TTL during normalization.
+	AnthropicFastPolicy            string // selected Anthropic Fast Mode policy
+	AnthropicContext1MPolicy       string // selected Anthropic 1M Context policy
+	AnthropicCacheBreakpointPolicy string // selected Anthropic cache breakpoint policy
+	AnthropicCacheBreakpointMode   string // selected Anthropic cache breakpoint mode
+	AnthropicCacheTTLPolicy        string // selected Anthropic cache TTL policy
 
 	// RequireOAuthOnly rejects runtime candidates outside the provider's OAuth or
 	// Setup Token classification. Association validation and catalogue filtering
@@ -210,3 +223,14 @@ type ReasoningEffortMapping struct {
 // GroupSchedulerType names the selection strategy applied after provider
 // eligibility checks.
 type GroupSchedulerType string
+
+// AllowsClaudeCodeClient reports whether detected satisfies this group's
+// Claude Code client restriction. Nil or unrestricted groups return true, while
+// restricted groups require a matching surface in ClaudeCodeAllowedClients
+// (treating nil as all five official surfaces for legacy in-memory fixtures).
+func (g *GroupConfig) AllowsClaudeCodeClient(detected protocol.ClaudeCodeClientType) bool {
+	if g == nil || !g.ClaudeCodeOnly {
+		return true
+	}
+	return protocol.AllowsClaudeCodeClient(g.ClaudeCodeOnly, g.ClaudeCodeAllowedClients, detected)
+}

@@ -101,7 +101,7 @@ describe('groupBadgeColor', () => {
         allowedProtocols: ['anthropic_messages', 'openai_chat_completions'],
       }),
     ).toBeNull()
-    expect(resolveGroupBadgeClass({ name: '通用混合池' })).toContain('bg-gray-100')
+    expect(resolveGroupBadgeClass({ name: '通用混合池' })).toContain('bg-surface-subtle')
     expect(resolveGroupBadgeClass({ name: 'Claude' })).toContain('bg-amber-50')
     expect(resolveGroupBadgeClass({ name: 'GPT' })).toContain('bg-green-50')
     expect(resolveGroupBadgeClass({ name: 'GLM' })).toContain('bg-purple-50')

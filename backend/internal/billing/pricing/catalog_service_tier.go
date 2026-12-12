@@ -93,10 +93,10 @@ func catalogServiceBuckets(cost modelcatalog.Cost) map[string]*float64 {
 }
 
 // catalogServiceTierPricing selects one matching rule and returns adjusted
-// prices by value. Manual Fast and Flex factors take priority. Explicit quotes
-// are already ordered before catalog multipliers, with date ranges determining
-// which multiplier matches. The caller must avoid applying legacy tier
-// adjustments again after a successful selection.
+// prices by value. Manual Fast and Ultrafast factors take priority. Explicit
+// quotes are already ordered before catalog multipliers, with date ranges
+// determining which multiplier matches. The caller must avoid applying legacy
+// tier adjustments again after a successful selection.
 func catalogServiceTierPricing(pricing *ModelPricing, tier string, at time.Time) (*ModelPricing, bool) {
 	if pricing == nil {
 		return nil, false
@@ -106,7 +106,7 @@ func catalogServiceTierPricing(pricing *ModelPricing, tier string, at time.Time)
 		tier = "priority"
 	}
 	if tier == "" || tier == "priority" && (pricing.FastMultiplier != nil || pricing.FastModeMultiplier != nil) ||
-		tier == "flex" && pricing.FlexMultiplier != nil {
+		tier == "ultrafast" && pricing.UltrafastMultiplier != nil {
 		return nil, false
 	}
 	if row := activeCatalogTier(pricing, tier, at); row != nil {
@@ -174,6 +174,11 @@ func retainFixedCalendarRates(pricing *ModelPricing, card *ModelPricingEntry) {
 // applyToTokenRates adjusts a copy of each token bucket, preserving absence
 // for optional write prices. The caller can select another rule from the
 // original record without sharing any mutated prices.
+//
+// A tier may specify an absolute image price when the model has no base
+// image price. Keep that observation even if the amount is zero. Scaling
+// a missing amount alone leaves it missing so the adjusted text price
+// remains the fallback for that tier.
 func (r CatalogServicePrice) applyToTokenRates(pricing *ModelPricing) *ModelPricing {
 	out := *pricing
 	out.InputPricePerToken = r.adjust("input", out.InputPricePerToken)
@@ -184,7 +189,9 @@ func (r CatalogServicePrice) applyToTokenRates(pricing *ModelPricing) *ModelPric
 	out.CacheCreation1hPrice = r.adjust("cache_write_1h", out.CacheCreation1hPrice)
 	out.CacheCreation30mPrice = r.adjustOptional("cache_write_30m", out.CacheCreation30mPrice)
 	out.CacheCreation12hPrice = r.adjustOptional("cache_write_12h", out.CacheCreation12hPrice)
-	out.ImageInputPricePerToken = r.adjust("image_input", out.ImageInputPricePerToken)
+	_, hasImageInput := r.Amounts["image_input"]
+	out.ImageInputPriceExplicit = hasImageInput || pricing.ImageInputPriceExplicit || pricing.ImageInputPricePerToken > 0
+	out.ImageInputPricePerToken = r.adjust("image_input", pricing.ImageInputPricePerToken)
 	out.ImageCacheReadPricePerToken = r.adjust("image_read", out.ImageCacheReadPricePerToken)
 	out.ImageOutputPricePerToken = r.adjust("image_output", out.ImageOutputPricePerToken)
 	return &out
@@ -273,17 +280,16 @@ func DisplayServiceTiersAt(pricing *ModelPricing, at time.Time) ServiceTierSuppo
 	}
 	return ServiceTierSupport{
 		Fast:      hasLegacyFastDisplayPricing(pricing) || activeCatalogTier(pricing, "priority", at) != nil,
-		Flex:      pricing.FlexMultiplier != nil || activeCatalogTier(pricing, "flex", at) != nil,
-		Ultrafast: activeCatalogTier(pricing, "ultrafast", at) != nil,
+		Ultrafast: pricing.UltrafastMultiplier != nil || activeCatalogTier(pricing, "ultrafast", at) != nil,
 	}
 }
 
 // restrictModelPricingServiceTiers returns a copy of pricing with disallowed
-// Fast, Flex, and Ultrafast modifiers and directory rules removed across root
-// and nested context tiers. Date-only calendar rules remain intact because they
+// Fast and Ultrafast modifiers and directory rules removed across root and
+// nested context tiers. Date-only calendar rules remain intact because they
 // adjust standard token rates. Nil input returns nil.
 func restrictModelPricingServiceTiers(pricing *ModelPricing, allowed ServiceTierSupport) *ModelPricing {
-	if pricing == nil || (allowed.Fast && allowed.Flex && allowed.Ultrafast) {
+	if pricing == nil || (allowed.Fast && allowed.Ultrafast) {
 		return pricing
 	}
 	out := *pricing
@@ -308,8 +314,8 @@ func restrictModelPricingServiceTiers(pricing *ModelPricing, allowed ServiceTier
 		out.CacheCreationPricePerTokenPriority = 0
 		out.CacheReadPricePerTokenPriority = 0
 	}
-	if !allowed.Flex {
-		out.FlexMultiplier = nil
+	if !allowed.Ultrafast {
+		out.UltrafastMultiplier = nil
 	}
 	if len(pricing.ServiceTierPrices) > 0 {
 		filtered := make([]CatalogServicePrice, 0, len(pricing.ServiceTierPrices))
@@ -321,7 +327,7 @@ func restrictModelPricingServiceTiers(pricing *ModelPricing, allowed ServiceTier
 		}
 		out.ServiceTierPrices = filtered
 	}
-	out.SupportsServiceTier = hasLegacyFastDisplayPricing(&out) || out.FlexMultiplier != nil ||
+	out.SupportsServiceTier = hasLegacyFastDisplayPricing(&out) || out.UltrafastMultiplier != nil ||
 		slices.ContainsFunc(out.ServiceTierPrices, func(row CatalogServicePrice) bool { return row.Tier != "" })
 	return &out
 }
@@ -335,8 +341,6 @@ func serviceTierRuleAllowed(tier string, allowed ServiceTierSupport) bool {
 		return true
 	case "priority", "fast":
 		return allowed.Fast
-	case "flex":
-		return allowed.Flex
 	case "ultrafast":
 		return allowed.Ultrafast
 	default:
@@ -359,13 +363,16 @@ func hasCatalogServiceTier(pricing *ModelPricing, tier string) bool {
 // An unavailable tier is omitted from display instead of copying baseline rates.
 func displayServiceTierQuote(pricing *ModelPricing, tier string, multiplier float64, at time.Time) *ServiceTierTokenQuote {
 	selected, ok := catalogServiceTierPricing(pricing, tier, at)
-	if !ok {
-		if tier != "flex" || pricing.FlexMultiplier == nil {
+	if ok {
+		selected = applyCatalogCalendarPricing(selected, at)
+	} else {
+		if tier != "ultrafast" || pricing.UltrafastMultiplier == nil {
 			return nil
 		}
-		selected = MultiplyModelPricing(pricing, *pricing.FlexMultiplier)
+		// Apply calendar adjustments before scaling by UltrafastMultiplier so
+		// fixed-amount calendar rules match settlement order in ComputeTokenBreakdownAtWithFamily.
+		selected = MultiplyModelPricing(applyCatalogCalendarPricing(pricing, at), *pricing.UltrafastMultiplier)
 	}
-	selected = applyCatalogCalendarPricing(selected, at)
 	short5m, long1h := displayClaudeWriteRates(selected, multiplier)
 	short30m, long12h := displayOpenAIWriteRates(selected, multiplier)
 	cacheWrite, _ := CacheCreationDisplayPrices(selected)

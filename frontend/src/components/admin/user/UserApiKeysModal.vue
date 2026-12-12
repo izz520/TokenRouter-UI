@@ -1,7 +1,7 @@
 <template>
   <BaseDialog :show="show" :title="t('admin.users.userApiKeys')" width="wide" @close="handleClose">
     <div v-if="user" class="space-y-4">
-      <div class="flex items-center gap-3 rounded-surface bg-gray-50 p-4 dark:bg-dark-700">
+      <div class="flex items-center gap-3 rounded-surface bg-surface-subtle p-4">
         <UserAvatar
           :avatar-url="user.avatar_url || ''"
           :user-id="user.id"
@@ -14,14 +14,17 @@
         </div>
       </div>
       <ContentSkeleton v-if="loading" variant="list" :rows="3" class="py-4" />
-      <div v-else-if="apiKeys.length === 0" class="py-8 text-center">
-        <p class="text-sm text-gray-500">{{ t('admin.users.noApiKeys') }}</p>
-      </div>
+      <EmptyState
+        v-else-if="apiKeys.length === 0"
+        compact
+        icon-name="key"
+        :title="t('admin.users.noApiKeys')"
+      />
       <div v-else class="max-h-96 space-y-3 overflow-y-auto" @scroll="closeGroupSelector">
         <div
           v-for="key in apiKeys"
           :key="key.id"
-          class="rounded-surface border border-gray-200 bg-white p-4 dark:border-dark-600 dark:bg-dark-800"
+          class="rounded-surface border border-gray-200 bg-surface p-4 dark:border-dark-600"
         >
           <div class="flex items-start justify-between">
             <div class="min-w-0 flex-1">
@@ -86,7 +89,7 @@
                 :ref="(el) => setGroupButtonRef(key.id, el)"
                 data-testid="api-key-group-selector"
                 @click="openGroupSelector(key)"
-                class="-mx-1 -my-0.5 flex cursor-pointer items-center gap-1 rounded-control px-1 py-0.5 transition-colors hover:bg-gray-100 dark:hover:bg-dark-700"
+                class="-mx-1 -my-0.5 flex cursor-pointer items-center gap-1 rounded-control px-1 py-0.5 transition-colors hover:bg-surface-hover"
                 :disabled="updatingKeyIds.has(key.id)"
               >
                 <GroupBadge
@@ -104,7 +107,7 @@
                   size="xs"
                   :animate-on-hover="false"
                   v-if="updatingKeyIds.has(key.id)"
-                  class="h-3 w-3 animate-spin text-primary-500"
+                  class="h-3 w-3 animate-spin text-gray-500 dark:text-dark-400"
                 />
                 <Icon
                   name="sort"
@@ -133,7 +136,7 @@
         v-if="groupSelectorKeyId !== null && dropdownPosition"
         :inert="!(groupSelectorKeyId !== null && dropdownPosition) || undefined"
         ref="dropdownRef"
-        class="dropdown animate-in fade-in slide-in-from-top-2 fixed z-teleport-dropdown w-64 overflow-hidden duration-normal py-0"
+        class="dropdown animate-in fade-in slide-in-from-top-2 fixed z-teleport-dropdown w-64 overflow-hidden duration-normal"
         :style="{
           top: dropdownPosition.top !== undefined ? dropdownPosition.top + 'px' : undefined,
           bottom:
@@ -141,24 +144,31 @@
           left: dropdownPosition.left + 'px',
         }"
       >
-        <div class="max-h-64 overflow-y-auto p-1.5">
+        <div class="max-h-64 overflow-y-auto">
           <!-- Unbind option -->
           <button
             @click="changeGroup(selectedKeyForGroup!, null)"
             :class="[
-              'flex w-full items-center rounded-control px-3 py-2 text-sm transition-colors',
+              'flex w-full items-center rounded-compact px-2.5 py-2 text-sm transition-colors hover:bg-surface-hover',
               !selectedKeyForGroup?.group_id
-                ? 'bg-primary-50 dark:bg-primary-500/8 dark:text-primary-500'
-                : 'hover:bg-gray-100 dark:hover:bg-dark-700',
+                ? 'font-medium text-primary-700 dark:text-primary-500'
+                : 'text-ink-ui',
             ]"
           >
-            <span class="text-gray-500 italic">{{ t('admin.users.none') }}</span>
+            <span
+              :class="
+                !selectedKeyForGroup?.group_id
+                  ? 'italic'
+                  : 'text-gray-500 italic dark:text-dark-400'
+              "
+              >{{ t('admin.users.none') }}</span
+            >
             <Icon
               name="check"
               size="sm"
               :animate-on-hover="false"
               v-if="!selectedKeyForGroup?.group_id"
-              class="ml-auto h-4 w-4 shrink-0 text-primary-600 dark:text-primary-400"
+              class="ml-auto h-4 w-4 shrink-0 text-primary-700 dark:text-primary-500"
             />
           </button>
           <!-- Group options -->
@@ -167,10 +177,10 @@
             :key="group.id"
             @click="changeGroup(selectedKeyForGroup!, group.id)"
             :class="[
-              'flex w-full items-center justify-between rounded-control px-3 py-2 text-sm transition-colors',
+              'flex w-full items-center justify-between rounded-compact px-2.5 py-2 text-sm transition-colors hover:bg-surface-hover',
               selectedKeyForGroup?.group_id === group.id
-                ? 'bg-primary-50 dark:bg-primary-500/8 dark:text-primary-500'
-                : 'hover:bg-gray-100 dark:hover:bg-dark-700',
+                ? 'font-medium text-primary-700 dark:text-primary-500'
+                : 'text-ink-ui',
             ]"
           >
             <GroupOptionItem
@@ -204,6 +214,7 @@ import type { AdminUser } from '@/api/admin/users.types'
 import type { AdminGroup } from '@/api/groups.types'
 import type { ApiKey } from '@/api/keys.types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'

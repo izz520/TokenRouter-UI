@@ -46,6 +46,19 @@ func (a *anthropicPassthroughAdapter) MarkPassthrough() {
 	a.c.MarkPassthrough()
 }
 
+// CachePolicy applies group Anthropic prompt-cache breakpoint placement and
+// ephemeral TTL rewriting on API-key passthrough requests while leaving
+// untouched passthrough payloads byte-for-byte unchanged when policy is passive.
+func (a *anthropicPassthroughAdapter) CachePolicy(ctx context.Context, body []byte, model string) []byte {
+	if a.state != nil {
+		a.state.CachePolicyApplied = true
+	}
+	return gatewayprovider.ApplyAnthropicCachePolicy(ctx, a.provider, body, gatewayprovider.AnthropicCachePolicyOptions{
+		Origin: gatewayprovider.AnthropicCacheOriginNative,
+		Models: []string{model},
+	})
+}
+
 // ExecutePassthrough runs the Anthropic executor using passthrough request and
 // response options. The hooks observe this attempt synchronously, and the
 // executor closes the successful exchange response before returning.
@@ -53,7 +66,8 @@ func (a *anthropicPassthroughAdapter) ExecutePassthrough(ctx context.Context, in
 	options := a.s.passthroughExchange(a.c, a.state, a.provider, a.token, a.proxyURL, in)
 	target := &claude.Target{
 		ProviderID: a.provider.Record.ID, Model: in.RequestModel, Passthrough: true, Exchange: options,
-		Response: a.s.responseOptions(ctx, a.c, a.state, a.provider, in.RequestModel, true), StartedAt: in.StartTime,
+		Response:  a.s.responseOptions(a.c, a.state, a.provider, in.RequestModel, true),
+		StartedAt: in.StartTime,
 		BeforeResponse: func(ctx context.Context, resp *http.Response, wire []byte) (bool, error) {
 			a.response = resp
 			return h.Before(ctx, &forwardcore.ExchangeResponse{StatusCode: resp.StatusCode, Headers: resp.Header, RequestID: resp.Header.Get("x-request-id")}, wire)

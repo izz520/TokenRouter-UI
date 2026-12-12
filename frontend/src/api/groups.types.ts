@@ -11,6 +11,35 @@ import type { LocalizedUpdate } from '@/i18n/content'
 // GroupSchedulerType selects basic or advanced provider scheduling for a group.
 export type GroupSchedulerType = 'basic' | 'advanced'
 
+// ClaudeCodeClientType identifies one of the five official Claude Code launch surfaces.
+export type ClaudeCodeClientType = 'cli' | 'desktop' | 'vscode' | 'sdk' | 'other'
+
+// ALL_CLAUDE_CODE_CLIENT_TYPES lists the five official Claude Code launch surfaces in
+// canonical display and serialization order.
+export const ALL_CLAUDE_CODE_CLIENT_TYPES: readonly ClaudeCodeClientType[] = [
+  'cli',
+  'desktop',
+  'vscode',
+  'sdk',
+  'other',
+] as const
+
+// normalizeClaudeCodeClientTypes filters unknown tokens, removes duplicates, and returns
+// valid client surfaces in canonical order, falling back to all five when values is nullish.
+export function normalizeClaudeCodeClientTypes(
+  values?: readonly string[] | null,
+): ClaudeCodeClientType[] {
+  if (values == null) {
+    return [...ALL_CLAUDE_CODE_CLIENT_TYPES]
+  }
+  const selected = new Set(
+    values
+      .filter((item): item is string => typeof item === 'string')
+      .map((item) => item.trim().toLowerCase()),
+  )
+  return ALL_CLAUDE_CODE_CLIENT_TYPES.filter((type) => selected.has(type))
+}
+
 // GroupAdvancedSchedulerPreset names built-in scene templates or manual tuning.
 export type GroupAdvancedSchedulerPreset =
   'coding_agent_sticky' | 'low_latency_lb' | 'primary_standby' | 'custom'
@@ -100,13 +129,11 @@ export interface Group {
   is_exclusive: boolean // Exclusive group access.
   session_isolation_enabled: boolean // Group session isolation.
   status: 'active' | 'inactive' // Current lifecycle state.
-
-  // Image generation permissions.
   allow_image_generation: boolean // Image generation permission.
-  allow_batch_image_generation: boolean // Batch image permission.
 
   // Claude Code client restrictions.
   claude_code_only: boolean // Claude Code admission restriction.
+  claude_code_allowed_clients?: ClaudeCodeClientType[] // Permitted official Claude Code surfaces.
   fallback_group_id: number | null // Client restriction fallback group.
   fallback_group_id_on_invalid_request: number | null // Invalid-request fallback group identifier.
   unavailable_fallback_group_id: number | null // Unavailable-group fallback identifier.
@@ -141,6 +168,22 @@ export type GroupOpenAIFastTier = 'priority' | 'ultrafast'
 // handled on OpenAI routes.
 export type GroupOpenAIFastDisallowedAction = 'block' | 'downgrade' | 'filter'
 
+// GroupAnthropicFastPolicy controls how a group handles Anthropic Fast Mode requests.
+export type GroupAnthropicFastPolicy = 'follow_request' | 'force_fast' | 'filter' | 'block'
+
+// GroupAnthropicContext1MPolicy controls how a group handles Anthropic 1M context requests.
+export type GroupAnthropicContext1MPolicy = 'pass' | 'filter' | 'block'
+
+// GroupAnthropicCacheBreakpointPolicy controls when the gateway adds or rewrites Claude prompt cache breakpoints.
+export type GroupAnthropicCacheBreakpointPolicy =
+  'passthrough' | 'converted_only' | 'inject_if_missing' | 'rewrite'
+
+// GroupAnthropicCacheBreakpointMode selects block-level explicit breakpoints or top-level automatic caching.
+export type GroupAnthropicCacheBreakpointMode = 'explicit' | 'top_level'
+
+// GroupAnthropicCacheTTLPolicy controls whether a group overrides Claude ephemeral cache lifetimes.
+export type GroupAnthropicCacheTTLPolicy = 'follow_request' | '5m' | '1h'
+
 // GroupRoutingPolicy controls model mapping, restrictions, and feature settings within a
 // group.
 export interface GroupRoutingPolicy {
@@ -169,6 +212,11 @@ export interface AdminGroup extends Group {
   openai_fast_policy?: GroupOpenAIFastPolicy // Group acceleration policy.
   openai_fast_allowed_tiers?: GroupOpenAIFastTier[] // Permitted OpenAI accelerated tiers.
   openai_fast_disallowed_action?: GroupOpenAIFastDisallowedAction // Disallowed accelerated tier action.
+  anthropic_fast_policy?: GroupAnthropicFastPolicy // Group Anthropic Fast Mode policy.
+  anthropic_context_1m_policy?: GroupAnthropicContext1MPolicy // Group Anthropic 1M context policy.
+  anthropic_cache_breakpoint_policy?: GroupAnthropicCacheBreakpointPolicy // Group Anthropic cache breakpoint policy.
+  anthropic_cache_breakpoint_mode?: GroupAnthropicCacheBreakpointMode // Group Anthropic cache breakpoint mode.
+  anthropic_cache_ttl_policy?: GroupAnthropicCacheTTLPolicy // Group Anthropic cache TTL policy.
 
   // Scheduler mode configured by administrators and returned in administrative group
   // responses for editing.
@@ -225,13 +273,18 @@ export interface CreateGroupRequest {
   openai_fast_policy?: GroupOpenAIFastPolicy // Group acceleration policy.
   openai_fast_allowed_tiers?: GroupOpenAIFastTier[] // Permitted OpenAI accelerated tiers.
   openai_fast_disallowed_action?: GroupOpenAIFastDisallowedAction // Disallowed accelerated tier action.
+  anthropic_fast_policy?: GroupAnthropicFastPolicy // Group Anthropic Fast Mode policy.
+  anthropic_context_1m_policy?: GroupAnthropicContext1MPolicy // Group Anthropic 1M context policy.
+  anthropic_cache_breakpoint_policy?: GroupAnthropicCacheBreakpointPolicy // Group Anthropic cache breakpoint policy.
+  anthropic_cache_breakpoint_mode?: GroupAnthropicCacheBreakpointMode // Group Anthropic cache breakpoint mode.
+  anthropic_cache_ttl_policy?: GroupAnthropicCacheTTLPolicy // Group Anthropic cache TTL policy.
 
   routing_policy?: GroupRoutingPolicy // Group model routing policy.
 
   allow_image_generation?: boolean // Image generation permission.
-  allow_batch_image_generation?: boolean // Batch image permission.
 
   claude_code_only?: boolean // Claude Code admission restriction.
+  claude_code_allowed_clients?: ClaudeCodeClientType[] // Permitted official Claude Code surfaces.
   fallback_group_id?: number | null // Client restriction fallback group.
   fallback_group_id_on_invalid_request?: number | null // Invalid-request fallback group identifier.
   unavailable_fallback_group_id?: number | null // Unavailable-group fallback identifier.
@@ -279,13 +332,18 @@ export interface UpdateGroupRequest {
   openai_fast_policy?: GroupOpenAIFastPolicy // Group acceleration policy.
   openai_fast_allowed_tiers?: GroupOpenAIFastTier[] // Permitted OpenAI accelerated tiers.
   openai_fast_disallowed_action?: GroupOpenAIFastDisallowedAction // Disallowed accelerated tier action.
+  anthropic_fast_policy?: GroupAnthropicFastPolicy // Group Anthropic Fast Mode policy.
+  anthropic_context_1m_policy?: GroupAnthropicContext1MPolicy // Group Anthropic 1M context policy.
+  anthropic_cache_breakpoint_policy?: GroupAnthropicCacheBreakpointPolicy // Group Anthropic cache breakpoint policy.
+  anthropic_cache_breakpoint_mode?: GroupAnthropicCacheBreakpointMode // Group Anthropic cache breakpoint mode.
+  anthropic_cache_ttl_policy?: GroupAnthropicCacheTTLPolicy // Group Anthropic cache TTL policy.
 
   routing_policy?: GroupRoutingPolicy // Group model routing policy.
 
   allow_image_generation?: boolean // Image generation permission.
-  allow_batch_image_generation?: boolean // Batch image permission.
 
   claude_code_only?: boolean // Claude Code admission restriction.
+  claude_code_allowed_clients?: ClaudeCodeClientType[] // Permitted official Claude Code surfaces.
   fallback_group_id?: number | null // Client restriction fallback group.
   fallback_group_id_on_invalid_request?: number | null // Invalid-request fallback group identifier.
   unavailable_fallback_group_id?: number | null // Unavailable-group fallback identifier.

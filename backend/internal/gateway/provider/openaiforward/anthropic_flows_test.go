@@ -21,7 +21,6 @@ import (
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
-	"github.com/TokenFlux/TokenRouter/internal/upstream/anthropic"
 )
 
 // anthropic_flows_test.go verifies native Anthropic Messages and OpenAI
@@ -135,19 +134,15 @@ func (*nativeFlowTestPorts) StripEmpty(body []byte) []byte {
 // FilterSearch returns the supplied request bytes unchanged in cache-policy tests.
 func (*nativeFlowTestPorts) FilterSearch(body []byte, _ string) []byte { return body }
 
-// CacheLimit delegates production Anthropic cache-control validation and breakpoint limiting.
-func (*nativeFlowTestPorts) CacheLimit(body []byte) []byte {
-	return anthropic.EnforceCacheControlLimit(body)
-}
-
-// CacheTTL records model and delegates production per-Key Claude 1h cache
-// eligibility and TTL rewriting. Ineligible platforms or passback models keep body unchanged.
-func (p *nativeFlowTestPorts) CacheTTL(ctx context.Context, body []byte, model string) []byte {
+// CachePolicy records model and delegates production group and per-Key Claude
+// prompt-cache breakpoint and TTL rewriting. Ineligible platforms or passback
+// models keep body unchanged.
+func (p *nativeFlowTestPorts) CachePolicy(ctx context.Context, body []byte, model string) []byte {
 	p.cacheModels = append(p.cacheModels, model)
-	if !gatewayprovider.ShouldForceClaude1hCache(ctx, p.provider, model) {
-		return body
-	}
-	return anthropic.InjectAnthropicCacheControlTTL1h(body)
+	return gatewayprovider.ApplyAnthropicCachePolicy(ctx, p.provider, body, gatewayprovider.AnthropicCachePolicyOptions{
+		Origin: gatewayprovider.AnthropicCacheOriginNative,
+		Models: []string{model},
+	})
 }
 
 // Log discards formatted diagnostic messages during native flow unit tests.
@@ -174,7 +169,9 @@ func (p *nativeFlowTestPorts) BuildNative(ctx context.Context, body []byte, _, u
 }
 
 // SendNative returns an in-memory SSE stream when streamResponse is set or a
-// buffered Messages JSON response otherwise. Callers close the response body after reading.
+// buffered Messages JSON response otherwise. The buffered fixture reports
+// five-minute cache creation independently of the request TTL. Callers close
+// the response body after reading.
 func (p *nativeFlowTestPorts) SendNative(*http.Request) (*http.Response, error) {
 	if p.streamResponse {
 		sse := "event: message_start\ndata: " + `{"type":"message_start","message":{"id":"msg_1","model":"claude-sonnet-4-6","role":"assistant","content":[],"usage":{"input_tokens":10,"output_tokens":0}}}` + "\n\n" +
@@ -189,7 +186,10 @@ func (p *nativeFlowTestPorts) SendNative(*http.Request) (*http.Response, error) 
 			Body:       io.NopCloser(strings.NewReader(sse)),
 		}, nil
 	}
-	jsonResp := `{"id":"msg_1","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","usage":{"input_tokens":10,"output_tokens":2}}`
+	jsonResp := `{"id":"msg_1","type":"message","role":"assistant","model":"claude-sonnet-4-6",
+		"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn",
+		"usage":{"input_tokens":10,"output_tokens":2,"cache_read_input_tokens":7,"cache_creation_input_tokens":5,
+		"cache_creation":{"ephemeral_5m_input_tokens":5}}}`
 	return &http.Response{
 		StatusCode: http.StatusOK,
 		Header:     http.Header{"Content-Type": []string{"application/json"}},
@@ -200,14 +200,15 @@ func (p *nativeFlowTestPorts) SendNative(*http.Request) (*http.Response, error) 
 // TransportErrorNative returns err unchanged so tests observe raw exchange errors.
 func (*nativeFlowTestPorts) TransportErrorNative(_ context.Context, err error) error { return err }
 
-// DirectOptions builds buffered native Messages reader callbacks for unit tests.
+// DirectOptions builds buffered native Messages reader callbacks for unit
+// tests. The fixture reads the entire scripted body and leaves headers and
+// tool names untouched so tests can inspect the emitted usage.
 func (*nativeFlowTestPorts) DirectOptions() NativeAnthropicOptions {
 	return NativeAnthropicOptions{
 		ProviderID:     7,
 		UpdateWindow:   func(context.Context, http.Header) {},
 		ReadBody:       io.ReadAll,
 		InvalidJSON:    func(_ context.Context, _ *http.Response, _ []byte, err error, _ string) error { return err },
-		ForceCache:     func(context.Context) bool { return false },
 		CopyHeaders:    func(http.Header, http.Header) {},
 		ReverseTools:   func(body []byte) []byte { return body },
 		MaxLineSize:    func() int { return 1 << 20 },
@@ -247,8 +248,22 @@ func TestForwardNativeAnthropicFlows_RewritesExistingMessagesCacheControlWithout
 		}`)
 
 		claudePorts := &nativeFlowTestPorts{sink: &cacheOutputSink{}, provider: target, upstreamModel: "claude-sonnet-4-6"}
-		_, err := ForwardNativeMessages(enabledCtx, msgBody, "", claudePorts)
+		result, err := ForwardNativeMessages(enabledCtx, msgBody, "", claudePorts)
 		require.NoError(t, err)
+		// The request asks for one hour but the provider reports five minutes.
+		// Preserve those counts in both native views and include cache once
+		// when projecting the inclusive OpenAI input total.
+		require.NotNil(t, result.NativeUsage)
+		require.Equal(t, 10, result.NativeUsage.InputTokens)
+		require.Equal(t, 7, result.NativeUsage.CacheReadInputTokens)
+		require.Equal(t, 5, result.NativeUsage.CacheCreation5mTokens)
+		require.Zero(t, result.NativeUsage.CacheCreation1hTokens)
+		require.Equal(t, 22, result.Usage.InputTokens)
+		usage := gjson.GetBytes(claudePorts.sink.Bytes(), "usage")
+		require.Equal(t, int64(10), usage.Get("input_tokens").Int())
+		require.Equal(t, int64(7), usage.Get("cache_read_input_tokens").Int())
+		require.Equal(t, int64(5), usage.Get("cache_creation.ephemeral_5m_input_tokens").Int())
+
 		require.Equal(t, []string{"claude-sonnet-4-6"}, claudePorts.cacheModels)
 		require.Equal(t, "1h", gjson.GetBytes(claudePorts.builtBodies[0], "cache_control.ttl").String())
 		require.Equal(t, "1h", gjson.GetBytes(claudePorts.builtBodies[0], "system.0.cache_control.ttl").String())

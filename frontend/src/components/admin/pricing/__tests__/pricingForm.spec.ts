@@ -16,7 +16,7 @@ export function fullPricing(): ModelPricingEntry {
     price_multiplier: 1.2,
     fast_mode_multiplier: null,
     fast_multiplier: 1.5,
-    flex_multiplier: 0.4,
+    ultrafast_multiplier: 3.5,
     max_reasoning_effort_multiplier: 2,
     input_price: 0,
     output_price: 0.000003,
@@ -61,6 +61,18 @@ export function fullPricing(): ModelPricingEntry {
 const t = (key: string) => key
 
 describe('共享价格卡', () => {
+  // The administrator edits an existing image input amount. Clearing the field restores
+  // inheritance and entering zero survives both submission and reopening the card.
+  it('区分图片输入留空与显式零价', () => {
+    const form = pricingEntryFromAPI(fullPricing())
+    form.image_input_price = ''
+    expect(pricingEntryToAPI(form).image_input_price).toBeNull()
+    form.image_input_price = '0'
+    const saved = pricingEntryToAPI(form)
+    expect(saved.image_input_price).toBe(0)
+    expect(pricingEntryFromAPI(saved).image_input_price).toBe(0)
+  })
+
   // A complete API price card contains free amounts, interval prices, multipliers, and a
   // schedule. Hydration and serialization retain these values while separating editable objects
   // from their inputs.
@@ -104,7 +116,7 @@ describe('共享价格卡', () => {
     const form = pricingEntryFromAPI(fullPricing())
     for (const field of [
       'fast_multiplier',
-      'flex_multiplier',
+      'ultrafast_multiplier',
       'max_reasoning_effort_multiplier',
     ] as const) {
       expect(validatePricingForm([{ ...form, [field]: value }], t)).toContain(

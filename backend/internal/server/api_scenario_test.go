@@ -630,6 +630,13 @@ func TestAPIContracts(t *testing.T) {
 						"is_exclusive": false,
 						"status": "active",
 						"claude_code_only": false,
+						"claude_code_allowed_clients": [
+							"cli",
+							"desktop",
+							"vscode",
+							"sdk",
+							"other"
+						],
 						"protocol_fallbacks": null, "responses_image_policy": "", "allowed_protocols": [
 							"anthropic_messages",
 							"openai_responses",
@@ -1360,8 +1367,6 @@ func TestAPIContracts(t *testing.T) {
 					"enable_claude_oauth_system_prompt_injection": true,
 					"claude_oauth_system_prompt": "",
 					"claude_oauth_system_prompt_blocks": "",
-					"enable_anthropic_cache_ttl_1h_injection": false,
-					"rewrite_message_cache_control": false,
 					"enable_client_dateline_normalization": true,
 					"antigravity_user_agent_version": "",
 					"openai_codex_user_agent": "",
@@ -1410,9 +1415,6 @@ func TestAPIContracts(t *testing.T) {
 								"default_threshold_7d": 0
 							},
 								"openai_allow_claude_code_codex_plugin": false,
-								"openai_fast_policy_settings": {
-									"rules": []
-								},
 								"ttft_mode": "first_output",
 								"responses_ws": {},
 								"responses_ws_effective": {
@@ -1501,6 +1503,10 @@ func TestAPIContracts(t *testing.T) {
 					"bstats_log_errors": true,
 					"bstats_log_sent_data": true,
 					"bstats_log_response_status_text": true,
+					"chat_cost_guard_enabled": true,
+					"chat_cost_guard_max_request_cost": 0,
+					"chat_cost_guard_overdraft_tolerance": 10,
+					"chat_cost_guard_estimate_multiplier": 1,
 					"team_enabled": true,
 					"risk_control_enabled": false,
 					"balance_unit_name": "USD",
@@ -1739,8 +1745,6 @@ func TestAPIContracts(t *testing.T) {
 					"enable_claude_oauth_system_prompt_injection": true,
 					"claude_oauth_system_prompt": "",
 					"claude_oauth_system_prompt_blocks": "",
-					"enable_anthropic_cache_ttl_1h_injection": false,
-					"rewrite_message_cache_control": false,
 					"enable_client_dateline_normalization": true,
 					"antigravity_user_agent_version": "",
 					"openai_codex_user_agent": "",
@@ -1787,9 +1791,6 @@ func TestAPIContracts(t *testing.T) {
 								"default_threshold_7d": 0
 							},
 								"openai_allow_claude_code_codex_plugin": false,
-								"openai_fast_policy_settings": {
-									"rules": []
-								},
 								"ttft_mode": "first_output",
 								"responses_ws": {},
 								"responses_ws_effective": {
@@ -1874,6 +1875,10 @@ func TestAPIContracts(t *testing.T) {
 					"bstats_log_errors": false,
 					"bstats_log_sent_data": false,
 					"bstats_log_response_status_text": false,
+					"chat_cost_guard_enabled": true,
+					"chat_cost_guard_max_request_cost": 0,
+					"chat_cost_guard_overdraft_tolerance": 10,
+					"chat_cost_guard_estimate_multiplier": 1,
 					"team_enabled": true,
 					"risk_control_enabled": false,
 					"balance_unit_name": "USD",

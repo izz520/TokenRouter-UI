@@ -1,6 +1,7 @@
 package pricing
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -104,15 +105,15 @@ type ResolvedPricing struct {
 // catalog metadata while selected modifier fields are replaced.
 //
 // Interval conversion rereads ConfigPricing, so a copied effective card
-// receives the same Fast, Flex, and effort overrides. Nonempty supplied time
-// periods replace the card schedule after cloning. Some modifier pointers still
-// reference config; callers keep source amounts stable during use of the
+// receives the same Fast, Ultrafast, and effort overrides. Nonempty supplied
+// time periods replace the card schedule after cloning. Some modifier pointers
+// still reference config; callers keep source amounts stable during use of the
 // resolved record.
 func ApplyPricingModifiers(resolved *ResolvedPricing, config *ModelPricingEntry) {
 	if resolved == nil || resolved.Mode != BillingModeToken || config == nil || resolved.BasePricing == nil {
 		return
 	}
-	if config.FastMultiplier == nil && config.FastModeMultiplier == nil && config.FlexMultiplier == nil &&
+	if config.FastMultiplier == nil && config.FastModeMultiplier == nil && config.UltrafastMultiplier == nil &&
 		config.MaxReasoningEffortMultiplier == nil && config.TimePricing == nil {
 		return
 	}
@@ -129,8 +130,8 @@ func ApplyPricingModifiers(resolved *ResolvedPricing, config *ModelPricingEntry)
 		merged.FastMultiplier = config.FastMultiplier
 		merged.FastModeMultiplier = config.FastModeMultiplier
 	}
-	if config.FlexMultiplier != nil {
-		merged.FlexMultiplier = config.FlexMultiplier
+	if config.UltrafastMultiplier != nil {
+		merged.UltrafastMultiplier = config.UltrafastMultiplier
 	}
 	if config.MaxReasoningEffortMultiplier != nil {
 		merged.MaxReasoningEffortMultiplier = config.MaxReasoningEffortMultiplier
@@ -169,36 +170,36 @@ func (r *ResolvedPricing) IsUnpriced() bool {
 	return !slices.ContainsFunc(r.Intervals, PricingIntervalHasEffectiveTokenPricing)
 }
 
-// SupportsUltrafast reports whether the resolved token price declares Ultrafast.
-// Nil and non-token resolutions return false. General service-tier metadata
-// alone does not establish that this specific tier is available.
+// SupportsUltrafast reports whether the resolved token price declares Ultrafast
+// via a configured multiplier or catalog service-tier rules. Nil and non-token
+// resolutions return false.
 func (r *ResolvedPricing) SupportsUltrafast() bool {
 	return r != nil && r.Mode == BillingModeToken && r.BasePricing != nil &&
-		hasCatalogServiceTier(r.BasePricing, openai.ServiceTierUltrafast)
+		(r.BasePricing.UltrafastMultiplier != nil || hasCatalogServiceTier(r.BasePricing, openai.ServiceTierUltrafast))
 }
 
 // RestrictServiceTiers returns a shallow copy of token resolution with
-// disallowed Fast, Flex, and Ultrafast modifiers and directory rules removed.
-// Nil receivers return nil, and non-token or unrestricted resolutions return
-// the receiver unchanged.
+// disallowed Fast and Ultrafast modifiers and directory rules removed. Nil
+// receivers return nil, and non-token or unrestricted resolutions return the
+// receiver unchanged.
 //
 // Base pricing and any retained configuration card are copied before clearing
 // disallowed multipliers so interval conversion and flat display quotes obey
 // the same route-level tier support without mutating shared resolver state.
 func (r *ResolvedPricing) RestrictServiceTiers(allowed ServiceTierSupport) *ResolvedPricing {
-	if r == nil || r.Mode != BillingModeToken || (allowed.Fast && allowed.Flex && allowed.Ultrafast) {
+	if r == nil || r.Mode != BillingModeToken || (allowed.Fast && allowed.Ultrafast) {
 		return r
 	}
 	out := *r
 	out.BasePricing = restrictModelPricingServiceTiers(r.BasePricing, allowed)
-	if r.ConfigPricing != nil && (!allowed.Fast || !allowed.Flex) {
+	if r.ConfigPricing != nil && (!allowed.Fast || !allowed.Ultrafast) {
 		card := r.ConfigPricing.Clone()
 		if !allowed.Fast {
 			card.FastMultiplier = nil
 			card.FastModeMultiplier = nil
 		}
-		if !allowed.Flex {
-			card.FlexMultiplier = nil
+		if !allowed.Ultrafast {
+			card.UltrafastMultiplier = nil
 		}
 		out.ConfigPricing = &card
 	}
@@ -307,18 +308,41 @@ func ApplyTokenOverrides(chPricing *ModelPricingEntry, resolved *ResolvedPricing
 
 // applyConfigImagePriceOverrides writes card image defaults into a non-nil
 // token record. Omitted output becomes an explicit zero, disabling catalog
-// text-output inheritance. Omitted or zero image input uses the selected text
-// rate during calculation; callers validate supplied amounts.
+// text-output inheritance. An omitted input clears both the catalog amount
+// and its presence so the final text rate can apply after tier selection.
+// A supplied zero keeps that subset free. Callers validate supplied amounts.
+//
+// An absolute image price attached only to a catalog service tier could
+// replace either choice during tier selection. Omit that amount on a private
+// copy of the affected rules so other requests retain their catalog prices.
 func applyConfigImagePriceOverrides(pricing *ModelPricing, chPricing *ModelPricingEntry) {
 	pricing.ImageOutputPricePerToken = 0
 	if chPricing.ImageOutputPrice != nil {
 		pricing.ImageOutputPricePerToken = *chPricing.ImageOutputPrice
 	}
 	pricing.ImageOutputPriceExplicit = true
+	pricing.ImageInputPricePerToken = 0
+	pricing.ImageInputPriceExplicit = chPricing.ImageInputPrice != nil
 	if chPricing.ImageInputPrice != nil {
 		pricing.ImageInputPricePerToken = *chPricing.ImageInputPrice
-	} else {
-		pricing.ImageInputPricePerToken = 0
+	}
+	if pricing.ImageInputPricePerToken != 0 {
+		return
+	}
+
+	// A factor leaves zero intact. Only a standalone tier amount can turn
+	// inherited or free input into a separate positive image charge.
+	var rules []CatalogServicePrice
+	for i, rule := range pricing.ServiceTierPrices {
+		if _, ok := rule.Amounts["image_input"]; !ok {
+			continue
+		}
+		if rules == nil {
+			rules = slices.Clone(pricing.ServiceTierPrices)
+			pricing.ServiceTierPrices = rules
+		}
+		rules[i].Amounts = maps.Clone(rule.Amounts)
+		delete(rules[i].Amounts, "image_input")
 	}
 }
 
@@ -363,16 +387,16 @@ func ApplyResolvedPriceMultiplier(resolved *ResolvedPricing, chPricing *ModelPri
 	resolved.ConfigPricing = &scaledConfigPricing
 }
 
-// ApplyResolvedFastModeMultiplier applies card Fast and Flex factors to token
-// base pricing. Nil resolution and other modes are ignored. Standard amounts
-// have already been resolved and scaled; the called helpers copy selected
-// factor values.
+// ApplyResolvedFastModeMultiplier applies card Fast and Ultrafast factors to
+// token base pricing. Nil resolution and other modes are ignored. Standard
+// amounts have already been resolved and scaled; the called helpers copy
+// selected factor values.
 func ApplyResolvedFastModeMultiplier(resolved *ResolvedPricing, chPricing *ModelPricingEntry) {
 	if resolved == nil || resolved.Mode != BillingModeToken {
 		return
 	}
 	ApplyConfigFastModeMultiplier(resolved.BasePricing, chPricing)
-	ApplyConfigFlexMultiplier(resolved.BasePricing, chPricing)
+	ApplyConfigUltrafastMultiplier(resolved.BasePricing, chPricing)
 }
 
 // NormalizedPriceMultiplier returns a card factor and whether its pointer is
@@ -591,12 +615,12 @@ func IntervalToModelPricingWithBase(iv *PricingInterval, supportsCacheBreakdown 
 		pricing.CacheReadPricePerTokenPriority *= *iv.CacheReadMultiplier
 	}
 	// Intervals carry no independent image fields; apply the card image rules
-	// after selecting text buckets so zero image input can inherit that tier's
+	// after selecting text buckets so omitted image input can inherit that tier's
 	// text price.
 	if chPricing != nil {
 		applyConfigImagePriceOverrides(pricing, chPricing)
 		ApplyConfigFastModeMultiplier(pricing, chPricing)
-		ApplyConfigFlexMultiplier(pricing, chPricing)
+		ApplyConfigUltrafastMultiplier(pricing, chPricing)
 	}
 	retainFixedCalendarRates(pricing, &ModelPricingEntry{
 		InputPrice: iv.InputPrice, OutputPrice: iv.OutputPrice, CacheReadPrice: iv.CacheReadPrice,
@@ -619,11 +643,53 @@ func GetRequestTierPrice(resolved *ResolvedPricing, tierLabel string) float64 {
 
 // GetRequestTierPriceValue returns the first trimmed, case-insensitive label
 // price and its presence. Nil resolution, blank labels, and unmatched tiers
-// return false. Video labels also share canonical resolution aliases. A supplied
-// zero amount returns true and remains a free price.
+// return false. Video labels share canonical resolution aliases, while image
+// labels check exact spellings first before normalizing pixel dimensions, auto,
+// and 512-to-1K fallback onto canonical image tiers. A supplied zero amount
+// returns true and remains a free price.
 func GetRequestTierPriceValue(resolved *ResolvedPricing, tierLabel string) (float64, bool) {
 	tierLabel = strings.TrimSpace(tierLabel)
 	if resolved == nil || tierLabel == "" {
+		return 0, false
+	}
+	if resolved.Mode == BillingModeImage {
+		for _, tier := range resolved.RequestTiers {
+			label := strings.TrimSpace(tier.TierLabel)
+			if label != "" && strings.EqualFold(label, tierLabel) && tier.PerRequestPrice != nil {
+				return *tier.PerRequestPrice, true
+			}
+		}
+		// Normalize recognized WxH dimensions and auto onto 512/1K/2K/4K after exact
+		// matching while leaving unknown labels such as 8K unmatched.
+		var targetTier string
+		if strings.EqualFold(tierLabel, "auto") {
+			targetTier = ImageBillingSize2K
+		} else if classified, ok := ClassifyImageBillingTier(tierLabel); ok {
+			targetTier = classified
+		}
+		if targetTier == "" {
+			return 0, false
+		}
+		for _, tier := range resolved.RequestTiers {
+			if tier.PerRequestPrice == nil {
+				continue
+			}
+			if cardTier, ok := ClassifyImageBillingTier(tier.TierLabel); ok && strings.EqualFold(cardTier, targetTier) {
+				return *tier.PerRequestPrice, true
+			}
+		}
+		// Cards that configure 1K/2K/4K without an explicit 512 row price 512 at
+		// 1K before falling back to any card-wide default unit amount.
+		if targetTier == ImageBillingSize512 {
+			for _, tier := range resolved.RequestTiers {
+				if tier.PerRequestPrice == nil {
+					continue
+				}
+				if cardTier, ok := ClassifyImageBillingTier(tier.TierLabel); ok && strings.EqualFold(cardTier, ImageBillingSize1K) {
+					return *tier.PerRequestPrice, true
+				}
+			}
+		}
 		return 0, false
 	}
 	for _, tier := range resolved.RequestTiers {
@@ -757,11 +823,11 @@ func NormalizePriceModelName(model string) string {
 // pricing must be non-nil; scalar and nested context price copies receive
 // validated overrides.
 //
-// Amount scaling follows overrides, then Fast, Flex, and effort pointers are
-// set from the card. Time and remaining modifier metadata can still reference
-// source records, so callers keep them stable. Card image defaults apply even
-// when image amounts are omitted, setting their calculation-specific free or
-// inherited behavior.
+// Amount scaling follows overrides, then Fast, Ultrafast, and effort pointers
+// are set from the card. Time and remaining modifier metadata can still
+// reference source records, so callers keep them stable. Card image defaults
+// apply even when image amounts are omitted, setting their calculation-specific
+// free or inherited behavior.
 func ApplyConfigPrice(pricing *ModelPricing, configPricing *ModelPricingEntry) *ModelPricing {
 	if configPricing == nil {
 		return pricing
@@ -776,7 +842,7 @@ func ApplyConfigPrice(pricing *ModelPricing, configPricing *ModelPricingEntry) *
 		pricing = MultiplyModelPricing(pricing, multiplier)
 	}
 	ApplyConfigFastModeMultiplier(pricing, configPricing)
-	ApplyConfigFlexMultiplier(pricing, configPricing)
+	ApplyConfigUltrafastMultiplier(pricing, configPricing)
 	if configPricing.MaxReasoningEffortMultiplier != nil {
 		pricing.MaxReasoningEffortMultiplier = configPricing.MaxReasoningEffortMultiplier
 	}

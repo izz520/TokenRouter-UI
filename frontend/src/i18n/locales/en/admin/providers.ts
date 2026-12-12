@@ -37,6 +37,7 @@ export default {
       scheduling: 'Scheduling',
       autoPause: 'Auto-pause & interception',
       requestHeaders: 'Request ID',
+      deepseek: 'DeepSeek forwarding',
       grok: 'Grok forwarding',
       openaiCompatibility: 'OpenAI compatibility',
       openaiClient: 'OpenAI clients',
@@ -865,6 +866,19 @@ export default {
     enterProviderName: 'Enter provider name',
     providerType: 'Provider Type',
     claudeCode: 'Claude Code',
+    claudeCodeRestriction: {
+      title: 'Claude Code Client Restriction',
+      hint: 'When enabled, this provider only serves the selected official Claude Code clients. Other requests in the same group route to providers without that restriction.',
+      enabled: 'Selected Claude Code clients only',
+      disabled: 'Accept all client requests',
+      bulkDisableHint: 'When turned off, selected providers will accept requests from all clients.',
+      clientsRequired:
+        'Select at least one client type when provider Claude Code restriction is enabled',
+    },
+    deepseekUserId: {
+      title: 'Send end-user isolation ID (user_id)',
+      hint: 'Sends a 32-character provider-scoped anonymous user hash (no PII) as user_id on Chat, metadata.user_id on Anthropic Messages, and user on Responses for content safety, KV cache, and per-user concurrency isolation.',
+    },
     claudeConsole: 'Claude Console',
     bedrockLabel: 'AWS Bedrock',
     bedrockDesc: 'SigV4 / API Key',
@@ -1335,12 +1349,6 @@ export default {
       sessionIdMasking: {
         label: 'Session ID Masking',
         hint: 'When enabled, fixes the session ID in metadata.user_id for 15 minutes, making upstream think requests come from the same session',
-      },
-      cacheTTLOverride: {
-        label: 'Cache TTL Override',
-        hint: 'Force all cache creation tokens to be billed as the selected TTL tier (5m or 1h)',
-        target: 'Target TTL',
-        targetHint: 'Select the TTL tier for billing',
       },
       customBaseUrl: {
         label: 'Custom Relay URL',

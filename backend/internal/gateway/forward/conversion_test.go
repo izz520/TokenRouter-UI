@@ -111,7 +111,7 @@ func TestExtractResponsesReasoningEffortFromBody(t *testing.T) {
 }
 
 // TestAsConverted_SignatureRetryAndOrderInvariants exercises OAuth Mimic ->
-// CacheLimit -> Build phase ordering and cross-Claude-model HTTP 400 signature
+// CachePolicy -> Build phase ordering and cross-Claude-model HTTP 400 signature
 // stripping with leak-proof response cleanup. It also confirms StripEffort
 // billing preservation, wire fast-speed fallback, and early Bedrock routing
 // error exits without contacting credentials or transport.
@@ -157,12 +157,12 @@ func TestAsConverted_SignatureRetryAndOrderInvariants(t *testing.T) {
 	require.False(t, gjson.GetBytes(ports.builtBodies[1], "thinking").Exists())
 	require.Equal(t, "9007199254740993", gjson.GetBytes(ports.builtBodies[1], "messages.1.content.0.input.id").Raw)
 
-	// Verify Mimic -> CacheLimit -> Build ordering ran on both dispatches.
+	// Verify Mimic -> CachePolicy -> Build ordering ran on both dispatches.
 	require.Equal(t, []string{
 		"normalize", "resolve_model", "resolve_dialect", "model_notice", "credential",
-		"mimic", "cache_limit", "build", "send",
+		"mimic", "cache_policy", "build", "send",
 		"read_error_body", "observe_sig_retry", "close",
-		"mimic", "cache_limit", "build", "send",
+		"mimic", "cache_policy", "build", "send",
 		"read_converted", "close",
 	}, ports.events)
 
@@ -358,9 +358,9 @@ func (p *asConvertedTestPorts) Mimic(_ context.Context, body []byte, _ json.RawM
 	return body
 }
 
-// CacheLimit records Anthropic cache breakpoint enforcement in p.events.
-func (p *asConvertedTestPorts) CacheLimit(body []byte) []byte {
-	p.events = append(p.events, "cache_limit")
+// CachePolicy records Anthropic cache policy execution in p.events.
+func (p *asConvertedTestPorts) CachePolicy(_ context.Context, body []byte, _ string) []byte {
+	p.events = append(p.events, "cache_policy")
 	return body
 }
 
@@ -454,4 +454,43 @@ func (p *asConvertedTestPorts) ReadConverted(_ context.Context, _ *convert.Excha
 		ReasoningEffort: effort,
 		Stream:          stream,
 	}, nil
+}
+
+// TestAsConverted_GeminiOutOfBandModelAndStream sends a Gemini GenerateContent
+// body without top-level model or stream fields through AsConverted. Out-of-band
+// ConversionInput fields must supply the logical client model, mapped target,
+// and streaming flag while keeping the encoded Anthropic payload valid.
+func TestAsConverted_GeminiOutOfBandModelAndStream(t *testing.T) {
+	geminiBody := []byte(`{"contents":[{"role":"user","parts":[{"text":"hello from gemini"}]}],"generationConfig":{"thinkingConfig":{"thinkingLevel":"HIGH"}}}`)
+	streamTrue := true
+	ports := &asConvertedTestPorts{
+		mappedModel: "claude-sonnet-4-5",
+		dialect: convert.Dialect{
+			Tools:            convert.ToolSupportFunction,
+			ToolNameMaxBytes: 128,
+			ReplayScheme:     ir.SchemeAnthropic,
+		},
+		statuses: []int{200},
+	}
+	res, err := AsConverted(
+		context.Background(),
+		protocolcore.ProtocolGeminiGenerateContent,
+		ports,
+		ConversionInput{
+			ClientModel:  "gemini-2.5-pro",
+			MappedModel:  "claude-sonnet-4-5",
+			ClientStream: &streamTrue,
+		},
+		geminiBody,
+	)
+	require.NoError(t, err)
+	require.NotNil(t, res)
+	require.Equal(t, "gemini-2.5-pro", res.Model)
+	require.Equal(t, "claude-sonnet-4-5", res.UpstreamModel)
+	require.True(t, res.Stream)
+	require.NotNil(t, res.ReasoningEffort)
+	require.Equal(t, "high", *res.ReasoningEffort)
+	require.Len(t, ports.builtBodies, 1)
+	require.Equal(t, "claude-sonnet-4-5", gjson.GetBytes(ports.builtBodies[0], "model").String())
+	require.True(t, gjson.GetBytes(ports.builtBodies[0], "stream").Bool())
 }

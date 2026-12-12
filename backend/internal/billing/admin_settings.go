@@ -1,18 +1,23 @@
 package billing
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/TokenFlux/TokenRouter/internal/pkg/locale"
+	settingvalues "github.com/TokenFlux/TokenRouter/internal/settings"
 )
 
-// admin_settings.go prepares balance display, signup funding, and notification
-// settings for persistence.
-// Balance display settings name the unit shown to users, while default funds
-// and subscriptions determine signup grants. Preparation trims display text
-// and encodes numeric values for the settings store; the settings coordinator
-// validates referenced plans before persistence.
+// admin_settings.go reads and prepares balance display, signup funding, cost
+// guard, and notification settings for administrator views and persistence.
+// Balance display settings name the currency unit shown to users, while default
+// funds and subscriptions determine signup grants. Reads supply display,
+// initial-grant, and reminder defaults for missing or invalid stored text, and
+// preparation trims display labels and encodes numeric amounts while leaving
+// plan-reference checks to the settings coordinator.
 
 // Billing setting keys identify display labels, signup grants, conversion
 // rates and reminder switches stored by the administrator settings
@@ -44,13 +49,21 @@ type AdminSettings struct {
 	ReasoningPointRMBUnitPrice      float64                      `json:"reasoning_point_rmb_unit_price"`     // RMB per reasoning point
 	SubscriptionExpiryNotifyEnabled bool                         `json:"subscription_expiry_notify_enabled"` // subscription expiry reminder switch
 	USDExchangeRate                 float64                      `json:"usd_exchange_rate"`                  // RMB per USD
+	// ChatCostGuardEnabled, ChatCostGuardMaxRequestCost,
+	// ChatCostGuardOverdraftTolerance, and ChatCostGuardEstimateMultiplier configure
+	// pre-flight chat cost estimation and concurrent in-flight holds.
+	ChatCostGuardEnabled            bool    `json:"chat_cost_guard_enabled"`             // enables chat cost precheck and holds
+	ChatCostGuardMaxRequestCost     float64 `json:"chat_cost_guard_max_request_cost"`    // global single-request cap, 0 disables
+	ChatCostGuardOverdraftTolerance float64 `json:"chat_cost_guard_overdraft_tolerance"` // allowed overdraft buffer for positive accounts
+	ChatCostGuardEstimateMultiplier float64 `json:"chat_cost_guard_estimate_multiplier"` // safety multiplier applied to base estimate
 }
 
 // PrepareAdminSettings normalizes the supplied non-nil settings in place and
 // returns values for persistence. Empty unit text selects USD and $, negative
-// conversion rates become zero, and the caller validates default subscription
-// plan references. Amounts are encoded to eight decimal places; notification
-// text is retained as supplied.
+// conversion rates become zero, a zero estimate multiplier defaults to 1.0 for
+// Go struct literals, and the caller validates default subscription plan
+// references. Amounts are encoded to eight decimal places; notification text is
+// retained as supplied.
 func PrepareAdminSettings(settings *AdminSettings) (map[string]string, error) {
 	updates := map[string]string{}
 	settings.BalanceUnitName = strings.TrimSpace(settings.BalanceUnitName)
@@ -67,6 +80,18 @@ func PrepareAdminSettings(settings *AdminSettings) (map[string]string, error) {
 	}
 	if settings.USDExchangeRate < 0 {
 		settings.USDExchangeRate = 0
+	}
+	if settings.ChatCostGuardEstimateMultiplier == 0 {
+		settings.ChatCostGuardEstimateMultiplier = DefaultChatCostGuardEstimateMultiplier
+	}
+	costGuard := ChatCostGuardSettings{
+		Enabled:            settings.ChatCostGuardEnabled,
+		MaxRequestCost:     settings.ChatCostGuardMaxRequestCost,
+		OverdraftTolerance: settings.ChatCostGuardOverdraftTolerance,
+		EstimateMultiplier: settings.ChatCostGuardEstimateMultiplier,
+	}
+	if err := ValidateChatCostGuardSettings(costGuard); err != nil {
+		return nil, err
 	}
 	// Eight decimal places match the persisted settings amount format and keep
 	// administrator reads independent of shorter default float formatting.
@@ -85,5 +110,81 @@ func PrepareAdminSettings(settings *AdminSettings) (map[string]string, error) {
 	updates[SettingKeyBalanceLowNotifyThreshold] = strconv.FormatFloat(settings.BalanceLowNotifyThreshold, 'f', 8, 64)
 	updates[SettingKeyBalanceLowNotifyRechargeURL] = settings.BalanceLowNotifyRechargeURL
 	updates[SettingKeySubscriptionExpiryNotifyEnabled] = strconv.FormatBool(settings.SubscriptionExpiryNotifyEnabled)
+	updates[SettingKeyChatCostGuardEnabled] = strconv.FormatBool(costGuard.Enabled)
+	updates[SettingKeyChatCostGuardMaxRequestCost] = strconv.FormatFloat(costGuard.MaxRequestCost, 'f', 8, 64)
+	updates[SettingKeyChatCostGuardOverdraftTolerance] = strconv.FormatFloat(costGuard.OverdraftTolerance, 'f', 8, 64)
+	updates[SettingKeyChatCostGuardEstimateMultiplier] = strconv.FormatFloat(costGuard.EstimateMultiplier, 'f', 4, 64)
 	return updates, nil
+}
+
+// ReadAdminSettings parses a stored settings snapshot into an administrator
+// view. Invalid default-balance text invokes the required defaultBalance
+// callback; empty unit labels select USD and $, invalid nonnegative rates
+// remain zero, and expiry reminders stay enabled unless the switch is
+// recognized as false.
+func ReadAdminSettings(settings map[string]string, defaultBalance func() float64) *AdminSettings {
+	balanceUnitName := strings.TrimSpace(settings[SettingKeyBalanceUnitName])
+	if balanceUnitName == "" {
+		balanceUnitName = "USD"
+	}
+	balanceUnitSymbol := strings.TrimSpace(settings[SettingKeyBalanceUnitSymbol])
+	if balanceUnitSymbol == "" {
+		balanceUnitSymbol = "$"
+	}
+	result := &AdminSettings{}
+	result.BalanceUnitName = balanceUnitName
+	result.BalanceUnitSymbol = balanceUnitSymbol
+	result.BalanceIconSVG = strings.TrimSpace(settings[SettingKeyBalanceIconSVG])
+	if balance, err := strconv.ParseFloat(settings[SettingKeyDefaultBalance], 64); err == nil {
+		result.DefaultBalance = balance
+	} else {
+		// A missing or malformed balance setting uses the configuration callback so
+		// administrator reads show the same initial grant used by signup.
+		result.DefaultBalance = defaultBalance()
+	}
+	// Malformed or negative conversion settings leave both numeric fields at
+	// zero; administrator reads expose these values for correction before their
+	// marketplace use.
+	if price, err := strconv.ParseFloat(settings[SettingKeyReasoningPointRMBUnitPrice], 64); err == nil && price >= 0 {
+		result.ReasoningPointRMBUnitPrice = price
+	}
+	if rate, err := strconv.ParseFloat(settings[SettingKeyUSDExchangeRate], 64); err == nil && rate >= 0 {
+		result.USDExchangeRate = rate
+	}
+	result.DefaultSubscriptions = ParseDefaultSubscriptions(settings[SettingKeyDefaultSubscriptions])
+	result.BalanceLowNotifyEnabled = settings[SettingKeyBalanceLowNotifyEnabled] == "true"
+	// An invalid or negative saved alert threshold leaves the zero value, which
+	// the notification service treats as a disabled threshold.
+	if v, err := strconv.ParseFloat(settings[SettingKeyBalanceLowNotifyThreshold], 64); err == nil && v >= 0 {
+		result.BalanceLowNotifyThreshold = v
+	}
+	result.BalanceLowNotifyRechargeURL = settings[SettingKeyBalanceLowNotifyRechargeURL]
+	result.SubscriptionExpiryNotifyEnabled = !settingvalues.IsExplicitFalse(settings[SettingKeySubscriptionExpiryNotifyEnabled])
+	costGuard := ParseChatCostGuardSettings(settings)
+	result.ChatCostGuardEnabled = costGuard.Enabled
+	result.ChatCostGuardMaxRequestCost = costGuard.MaxRequestCost
+	result.ChatCostGuardOverdraftTolerance = costGuard.OverdraftTolerance
+	result.ChatCostGuardEstimateMultiplier = costGuard.EstimateMultiplier
+	return result
+}
+
+// ReadBalanceUnitName reads the plain and localized balance unit using the
+// context language, then trims the selected text. The store must be callable;
+// read errors are discarded while companion text can still be selected.
+// Missing usable text or an empty trimmed label yields USD.
+func ReadBalanceUnitName(ctx context.Context, store interface {
+	// GetValue returns setting text to the localized balance-label reader. The
+	// locale reader discards errors while keeping returned text for its language
+	// and default selection.
+	GetValue(context.Context, string) (string, error)
+},
+) string {
+	value := locale.ReadSettingText(ctx, store, SettingKeyBalanceUnitName, "USD")
+	value = strings.TrimSpace(value)
+	if value == "" {
+		// Whitespace-only labels become empty after trimming; use the administrator
+		// display default so user balance text still names a unit.
+		return "USD"
+	}
+	return value
 }

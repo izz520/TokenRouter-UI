@@ -168,7 +168,7 @@ database:
 
 对自定义中继启用自动监控时，还须开启并命中 `security.url_allowlist.upstream_hosts`。
 
-### 创作台和批量图片
+### 创作台
 
 创作台进程配置（`creative`，重启生效、启动校验；完整键见 `deploy/config.example.yaml` 和[创作台](../domains/creative_studio.md)）：
 
@@ -182,9 +182,8 @@ database:
 
 运行与并发约定：
 
-- 创作台任务与并发：每任务固定生成一张图并按所选尺寸单价预占；临时存储和队列依赖 Redis，不可用时拒绝创建任务。并发数由数据库运行时设置 `creative_worker_count` 控制（默认 `128`，正整数无硬上限，缺失或脏值按 `128` 处理，不经公开接口暴露），保存后本实例热扩缩 worker 池，缩容优雅排空不中断在途请求。
-- 批量图片（`batch_image`）：请求准入由分组和提供商统一协议配置控制，worker、恢复和清理随应用启动。`batch_image` 保留请求、下载、留存、队列和 Vertex 存储参数；未配置 GCS 存储桶时 Vertex 不参与新建作业选择，配置后启动校验桶名、区域和作业前缀。
-- 运行时生命周期：创作台与批量图片运行时停止后不可再次启动，动态扩容创作 worker 也不会重开已停止的运行时。
+- 创作台任务与并发：每任务固定生成一张图并按计费模式预占；临时存储和队列依赖 Redis，不可用时拒绝创建任务。并发数由数据库运行时设置 `creative_worker_count` 控制（默认 `128`，正整数无硬上限，缺失或脏值按 `128` 处理，不经公开接口暴露），保存后本实例热扩缩 worker 池，缩容优雅排空不中断在途请求。
+- 运行时生命周期：创作台运行时停止后不可再次启动，动态扩容创作 worker 也不会重开已停止的运行时。
 
 ### 产品名称兼容
 
@@ -218,7 +217,7 @@ MCP OAuth 公开地址沿用 `frontend_url`（数据库非空优先，其次 `si
 | 模型目录旧键与 Wei-Shaw/BerriAI 公共旧地址、`/app/resources/` 打包路径、`litellm_provider` | v1 自动迁至 `model_catalog.catalog_url`（models.dev v2）和 `model_pricing_supplements.json`；本地 JSON 改用 `provider` |
 | 高级调度旧进程键、`openai_advanced_scheduler_*`、`advanced_scheduler_enabled` | 进程默认迁至 `scheduling.advanced`，运行时改用 `advanced_scheduler_*`；旧管理字段返回已弃用错误，无全局高级调度开关 |
 | Responses WS 旧总开关、认证类型开关、强制 HTTP、新旧模式选择、协议版本开关，以及 HTTP 转 WS 预热/重试退避/批量刷新/存储恢复/日志采样 | v1 升级删除，v2 出现即拒绝；客户端 WS 准入改由分组协议控制，连接池在线参数归 `responses_ws` / `gateway.openai.responses_ws` |
-| `batch_image` 旧启用开关 | 请求准入改由分组与提供商统一协议配置控制，worker、恢复和清理随应用启动；仅保留请求、下载、留存、队列和 Vertex 存储参数 |
+| `batch_image` 整段配置与 `BATCH_IMAGE_*` 环境变量 | 已下线；v1 升级时丢弃旧键，v2 配置文件保留顶层 `batch_image` 时启动阶段在内存忽略并输出告警（不改写磁盘文件），`BATCH_IMAGE_*` 环境变量按已退役变量输出告警 |
 | `grok_cross_client_model_map_enabled` | 已移除，管理设置传入返回 400（改用手动模型映射） |
 | 站点名称、标题和副标题的 `_zh`、`_en` 字段 | 已移除，管理接口写入返回 `REMOVED_SETTING_FIELD`（改用 `site_texts`） |
 
@@ -253,7 +252,7 @@ setup 使用与主服务一致的配置文件查找规则（含 `CONFIG_FILE` �
 
 ### 综合设置保存与部分更新
 
-- 原子保存：`PUT /api/v1/admin/settings` 先进入实例内更新保护，再校验整理系统设置、认证默认值、Fast 策略和支付设置并执行单次原子批量写入。提交前失败不发布任何状态或通知。
+- 原子保存：`PUT /api/v1/admin/settings` 先进入实例内更新保护，再校验整理系统设置、认证默认值和支付设置并执行单次原子批量写入。提交前失败不发布任何状态或通知。
 - 提交后应用失败：若必要运行时应用失败，返回 `SETTINGS_APPLY_FAILED` 且 metadata 标明 `persisted=true` 与失败模块，不假回滚也不自动重写重试。
 - 专用入口与通知：专用设置按"校验 -> 批量原子写入 -> 刷新缓存 -> 调用 `Store.NotifyUpdated`"执行。单实例内同步通知订阅者，注销函数幂等（阻止未领取回调，已领取可完成一次）。
 - 版本与公开读取：版本字段按应用版本赋值且 JSON 可省略；运营内容维护持久化 `revision`，事务内冲突返回 409（综合设置读取保存原始快照供各模块校验）。公开 API、HTML 注入和 CSP 一次批量查询，OAuth secret 不进入前端。
@@ -352,6 +351,10 @@ Turnstile、腾讯天御和阿里云验证码 2.0 三者互斥，同时只能启
 "网关设置 -> OpenAI -> 长连接与连接池"支持在线调整连接数、超时、消息大小和会话记录期限。数据库 `responses_ws` 保存覆盖对象，未覆盖字段回退进程配置 `gateway.openai.responses_ws`，来源和热更新时机见 [Responses 长连接与在线参数](openai_upstream.md#responses_ws_runtime)。
 
 客户端 WS 准入由分组协议统一控制，连接池自身的预热与逐轮恢复继续按在线参数执行。
+
+### 对话费用保护参数
+
+"网关设置 -> 通用 -> 对话费用保护"通过 `settings` 表提供四个全局运行时键：`chat_cost_guard_enabled`、`chat_cost_guard_max_request_cost`、`chat_cost_guard_overdraft_tolerance` 与 `chat_cost_guard_estimate_multiplier`。由 `billing.CostGuardSettingsRuntime` 以 60 秒 TTL、5 秒错误缓存 TTL 和 singleflight 读取，保存成功后按代次发布到进程缓存；无需数据库迁移，更新省略保留原值。默认值、估算与预占规则见[对话费用保护与并发软预占](../domains/routing_and_billing.md#chat_cost_guard)。
 
 ### 平台相关设置
 

@@ -647,6 +647,17 @@ export default {
       showMaxDiscountHint: '在模型广场的分组标题处显示最高优惠，有有效折扣时展示。',
       showRateMultiplier: '显示「倍率」标签',
       showRateMultiplierHint: '在模型广场的分组标题处显示分组倍率。',
+      showRuntimeMetrics: '展示模型运行数据',
+      showRuntimeMetricsHint:
+        '允许用户在模型广场按需查看该分组下各模型的性能曲线（默认关闭，仅统计已完成的用户请求，不暴露请求量）。',
+      runtimeMetricTtft: '首字延迟（TTFT）',
+      runtimeMetricTtftHint: '展示流式请求的首字响应时间变化曲线与加权均值。',
+      runtimeMetricTps: '输出速度（TPS）',
+      runtimeMetricTpsHint: '展示流式请求的有效输出速率变化曲线与均值。',
+      runtimeMetricCacheHitRate: '缓存命中率',
+      runtimeMetricCacheHitRateHint: '展示输入侧缓存读取占比变化曲线与加权均值。',
+      runtimeMetricAvgDuration: '平均总耗时',
+      runtimeMetricAvgDurationHint: '展示请求端到端平均耗时，适用于流式、非流式及媒体模型。',
       providerSelection: '提供商来源与筛选',
       scheduling: '调度与会话',
       fallbacks: '分组回退',
@@ -675,7 +686,6 @@ export default {
       identity: '基本信息',
       scheduling: '调度与容错',
       imageCapabilities: '图片能力',
-      batchPricing: '批量图片计费',
     },
     title: '分组管理',
     description: '管理 API 密钥分组和费率配置',
@@ -996,10 +1006,6 @@ export default {
     },
     imagePricing: {
       allowImageGeneration: '允许当前分组生图',
-      batchDiscountMultiplier: '批量生图折扣倍率',
-      batchHoldMultiplier: '批量冻结价格比例',
-      batchSectionHint:
-        '批量生图仅影响批量任务：结算价格会叠加批量折扣倍率，提交时冻结金额按普通生图原价 × 批量冻结价格比例计算。参考图也会产生上游输入 token 消耗，建议批量生图折扣倍率设置大于 0.5。',
     },
     explicitPricing: {
       title: 'Grok 搜索与 Voice 定价',
@@ -1011,7 +1017,7 @@ export default {
     modelPricing: {
       title: '分组逐模型定价',
       description:
-        '配置基础单价或上下文区间后覆盖共享价格配置价格；仅设置 Fast/Flex、Max 或分时倍率时继承共享价格配置价格，无共享价格配置价格则使用内置价格。同名倍率由分组覆盖。音频可用按次层级配置 realtime、tts、stt。',
+        '配置基础单价或上下文区间后覆盖共享价格配置价格；仅设置 Fast/Ultrafast、Max 或分时倍率时继承共享价格配置价格，无共享价格配置价格则使用内置价格。同名倍率由分组覆盖。音频可用按次层级配置 realtime、tts、stt。',
       longContext: '启用长上下文阶梯定价',
       longContextHint:
         '仅控制模型默认长上下文阶梯；分组或共享价格配置手动配置的上下文区间始终生效，不重复叠加默认阶梯。',
@@ -1068,12 +1074,39 @@ export default {
     claudeCode: {
       title: 'Claude Code 客户端限制',
       tooltip:
-        '启用后，此分组仅允许 Claude Code 官方客户端访问。非 Claude Code 请求将被拒绝或降级到指定分组。',
-      enabled: '仅限 Claude Code',
+        '启用后，此分组仅允许已勾选的官方 Claude Code 客户端访问。未命中的请求会拒绝或回退到指定降级分组。',
+      enabled: '仅允许已选的 Claude Code 客户端',
       disabled: '允许所有客户端',
+      allowedClientsLabel: '允许的官方客户端类型',
+      allowedClientsHint:
+        '至少勾选一类官方客户端。网关会同时核验请求头、系统提示词与计费入口特征。',
+      clientsRequired: '启用 Claude Code 客户端限制时请至少选择一种客户端类型',
       fallbackGroup: '降级分组',
-      fallbackHint: '非 Claude Code 请求将使用此分组，留空则直接拒绝',
+      fallbackHint:
+        '未命中当前允许列表的请求会回退到此分组，支持按不同客户端类型逐级回退；留空则直接拒绝。',
       noFallback: '不降级（直接拒绝）',
+      clientTypes: {
+        cli: {
+          label: 'Claude Code CLI',
+          desc: '终端交互命令行与远程 SSH 会话（cli、ssh-remote）',
+        },
+        desktop: {
+          label: 'Claude Code Desktop',
+          desc: '桌面端应用与本地协作会话（claude-desktop、local-agent、coworker）',
+        },
+        vscode: {
+          label: 'IDE 扩展（VS Code / JetBrains）',
+          desc: '官方编辑器扩展内嵌会话（claude-vscode、jetbrains）',
+        },
+        sdk: {
+          label: 'Claude Agent SDK',
+          desc: '非交互管道模式与 SDK 调用（claude -p / sdk-cli、sdk-ts、sdk-py）',
+        },
+        other: {
+          label: '其他官方集成',
+          desc: 'GitHub Actions、MCP、Slack、Teams 及远程托管入口',
+        },
+      },
     },
     clientProtocols: {
       title: '客户端协议',
@@ -1101,10 +1134,10 @@ export default {
       force: '强制使用 Fast',
       forceUltrafast: '强制使用 Ultra Fast',
       forceOff: '强制关闭 Fast / Ultra Fast',
-      hint: '强制关闭会移除 Fast 和 Ultra Fast，并禁止 API Key 重新开启。强制开启仍允许 API Key 关闭；全局过滤、拦截和强制规则具有最终优先级。',
+      hint: '强制关闭会移除 Fast 和 Ultra Fast，并禁止 API Key 重新开启。强制开启仍允许 API Key 关闭。',
       allowedTiers: '允许的加速档位',
       allowPriority: '允许 Fast (priority)',
-      allowPriorityHint: '开放 OpenAI Fast 加速档位，不影响 Flex 与普通模式。',
+      allowPriorityHint: '开放 OpenAI Fast 加速档位，不影响普通模式。',
       allowUltrafast: '允许 Ultra Fast (ultrafast)',
       allowUltrafastHint:
         '开放 OpenAI Ultra Fast 加速档位；关闭后组内请求与 API Key 均不能使用该档位。',
@@ -1114,6 +1147,40 @@ export default {
       actionBlock: '拒绝请求（返回 403）',
       actionDowngrade: '自动降级为 Fast',
       actionFilter: '移除档位（回退普通模式）',
+    },
+    anthropicPolicy: {
+      title: 'Anthropic 特性策略',
+      fastPolicy: 'Fast Mode 策略',
+      fastPolicyHint:
+        '控制分组内的 Claude Fast Mode 请求。默认过滤会移除 Fast 参数并按普通模式转发；强制开启会自动附加 Fast Mode（API Key 强制关闭时仍可关闭）。',
+      fastFollowRequest: '跟随请求',
+      fastForceFast: '强制开启 Fast',
+      fastFilter: '过滤（默认）',
+      fastBlock: '拦截（返回 400）',
+      context1mPolicy: '1M 上下文策略',
+      context1mPolicyHint:
+        '控制分组内的 Anthropic 1M 上下文（context-1m）Beta 特性。默认透传会保留客户端请求的 1M 上下文 Beta。',
+      context1mPass: '透传（默认）',
+      context1mFilter: '过滤（移除）',
+      context1mBlock: '拦截（返回 400）',
+      cacheBreakpointPolicy: '提示词缓存断点策略',
+      cacheBreakpointPolicyHint:
+        '控制网关是否为 Claude 请求补充或改写 cache_control 缓存断点。仅转换请求生效会为 OpenAI 转 Anthropic（含 Responses 与 Chat Completions）自动补全缓存断点。',
+      cacheBreakpointPassthrough: '透传（默认）',
+      cacheBreakpointConvertedOnly: '仅转换请求生效',
+      cacheBreakpointInjectIfMissing: '缺失时补充',
+      cacheBreakpointRewrite: '改写全部断点',
+      cacheBreakpointMode: '断点写入方式',
+      cacheBreakpointModeHint:
+        '显式块级断点会在 tools、system 和 messages 上写入断点（兼容性最好，支持 Bedrock 及兼容中继）。顶层自动缓存使用 Anthropic 顶层 cache_control，并占用 4 个断点配额中的 1 个。',
+      cacheBreakpointModeExplicit: '显式块级断点（默认）',
+      cacheBreakpointModeTopLevel: '顶层自动缓存',
+      cacheTTLPolicy: '缓存 TTL 覆写',
+      cacheTTLPolicyHint:
+        '覆写 Claude 临时缓存块的生命周期（优先于 API 密钥的强制 1h 缓存开关）。计费按上游实际返回的 5m/1h 用量执行；如需将 1h 写入按 5m 计费，请为模型配置价格配置。',
+      cacheTTLFollowRequest: '跟随请求（默认）',
+      cacheTTL5m: '强制 5m',
+      cacheTTL1h: '强制 1h',
     },
     invalidRequestFallback: {
       title: '无效请求兜底分组',

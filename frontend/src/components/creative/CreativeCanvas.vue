@@ -1631,6 +1631,16 @@ const guideKey = computed<CreativeCanvasGuide | null>(() => {
 })
 
 /**
+ * selectedReferenceCount reports the active reference image count (excluding
+ * the separate inpaint mask) so multimodal token previews track canvas selection.
+ */
+const selectedReferenceCount = computed<number>(() => {
+  if (isInpaint.value) return inpaintAnchor.value ? 1 : 0
+  if (isEdit.value) return editRefs.value.length
+  return 0
+})
+
+/**
  * syncImageCount publishes the number of image-tagged objects in the current
  * canvas.
  */
@@ -3076,6 +3086,7 @@ defineExpose({
   guideKey,
   imageCount,
   sceneReady,
+  selectedReferenceCount,
 })
 
 /**
@@ -3390,11 +3401,7 @@ watch(selectedImage, () => {
 .brush-size::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 9999px;
-  background: rgb(229 231 235);
-}
-
-.dark .brush-size::-webkit-slider-runnable-track {
-  background: rgb(39 39 42);
+  background: var(--surface-strong);
 }
 
 .brush-size::-webkit-slider-thumb {
@@ -3405,17 +3412,13 @@ watch(selectedImage, () => {
   width: 16px;
   border: none;
   border-radius: 9999px;
-  background: rgb(18 167 232);
+  background: theme('colors.primary.600');
 }
 
 .brush-size::-moz-range-track {
   height: 4px;
   border-radius: 9999px;
-  background: rgb(229 231 235);
-}
-
-.dark .brush-size::-moz-range-track {
-  background: rgb(39 39 42);
+  background: var(--surface-strong);
 }
 
 .brush-size::-moz-range-thumb {
@@ -3423,7 +3426,7 @@ watch(selectedImage, () => {
   width: 16px;
   border: none;
   border-radius: 9999px;
-  background: rgb(18 167 232);
+  background: theme('colors.primary.600');
 }
 
 @media (prefers-reduced-motion: reduce) {

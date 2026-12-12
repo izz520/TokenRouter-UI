@@ -17,7 +17,7 @@
   <!-- The built-in landing page preserves the full-width application header and language switcher. -->
   <div
     v-else
-    class="relative flex min-h-screen flex-col overflow-x-clip bg-white pt-[var(--header-h)] text-gray-950 dark:bg-[var(--page-bg)] dark:text-white"
+    class="relative flex min-h-screen flex-col overflow-x-clip bg-surface dark:bg-surface-canvas pt-[var(--header-h)] text-gray-950 dark:text-white"
   >
     <!-- Share the full-width application header including search, navigation, theme, and locale switcher. -->
     <AppHeader public-page />
@@ -71,7 +71,7 @@
                 :href="docUrl"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-gray-200 bg-gray-100 px-7 py-3 text-sm font-semibold text-gray-900 transition hover:bg-gray-200/80 dark:border-white/10 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+                class="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-gray-200 bg-surface px-7 py-3 text-sm font-semibold text-gray-900 transition hover:bg-surface-hover dark:border-white/10 dark:text-white"
               >
                 <Icon name="book" size="sm" />
                 <span>{{ t('home.spatial.readDocs') }}</span>
@@ -79,7 +79,7 @@
               <router-link
                 v-else
                 to="/models"
-                class="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-gray-200 bg-gray-100 px-7 py-3 text-sm font-semibold text-gray-900 transition hover:bg-gray-200/80 dark:border-white/10 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+                class="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-gray-200 bg-surface px-7 py-3 text-sm font-semibold text-gray-900 transition hover:bg-surface-hover dark:border-white/10 dark:text-white"
               >
                 <Icon name="modelMarketplace" size="sm" />
                 <span>{{ t('home.exploreMarketplace') }}</span>
@@ -95,7 +95,7 @@
             ></div>
 
             <div
-              class="relative overflow-hidden rounded-dialog border border-white/15 bg-gray-900 text-gray-100 shadow-2xl dark:border-dark-500 dark:bg-dark-950"
+              class="relative overflow-hidden rounded-dialog border border-white/15 bg-surface-inverse text-gray-100 shadow-2xl dark:border-dark-500"
             >
               <div
                 class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-white/[0.03] px-5 py-3.5"
@@ -240,7 +240,7 @@
       </section>
 
       <!-- Section 2: Asymmetric Bento Showcase -->
-      <section id="home-features" class="bg-gray-50 px-4 py-20 dark:bg-dark-900 sm:px-6 sm:py-24">
+      <section id="home-features" class="bg-surface-subtle px-4 py-20 sm:px-6 sm:py-24">
         <div class="mx-auto max-w-5xl">
           <div class="max-w-2xl">
             <p
@@ -292,7 +292,7 @@
 
             <!-- Bento 2: Availability & Failover Card -->
             <article
-              class="flex min-h-[296px] flex-col justify-between rounded-dialog border border-gray-200/80 bg-white p-8 dark:border-dark-500 dark:bg-dark-800 md:col-span-5"
+              class="flex min-h-[296px] flex-col justify-between rounded-dialog border border-gray-200/80 bg-surface p-8 dark:border-dark-500 md:col-span-5"
             >
               <div>
                 <p
@@ -326,7 +326,7 @@
 
             <!-- Bento 3: Sticky Session & Cache Hits Card -->
             <article
-              class="flex min-h-[296px] flex-col justify-between rounded-dialog border border-gray-200/80 bg-white p-8 dark:border-dark-500 dark:bg-dark-800 md:col-span-5"
+              class="flex min-h-[296px] flex-col justify-between rounded-dialog border border-gray-200/80 bg-surface p-8 dark:border-dark-500 md:col-span-5"
             >
               <div>
                 <span
@@ -350,7 +350,7 @@
 
             <!-- Bento 4: Real-Time Billing Sparkline Card -->
             <article
-              class="flex min-h-[296px] flex-col justify-between rounded-dialog border border-gray-200/80 bg-white p-8 dark:border-dark-500 dark:bg-dark-800 md:col-span-7"
+              class="flex min-h-[296px] flex-col justify-between rounded-dialog border border-gray-200/80 bg-surface p-8 dark:border-dark-500 md:col-span-7"
             >
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -414,7 +414,7 @@
             </div>
 
             <div
-              class="inline-flex w-fit items-center gap-1 rounded-full bg-gray-100 p-1 dark:bg-white/[0.08]"
+              class="inline-flex w-fit items-center gap-1 rounded-full bg-surface-subtle p-1"
               role="tablist"
               aria-label="Model platform filter"
             >
@@ -428,7 +428,7 @@
                 :class="[
                   'rounded-full px-3.5 py-1.5 text-xs font-semibold transition',
                   activePlatform === tab.key
-                    ? 'bg-white text-gray-950 shadow-sm dark:bg-white/15 dark:text-white'
+                    ? 'bg-surface-strong text-ink shadow-sm'
                     : 'text-gray-600 hover:text-gray-950 dark:text-dark-300 dark:hover:text-white',
                 ]"
               >
@@ -445,7 +445,7 @@
             <article
               v-for="placeholder in 8"
               :key="placeholder"
-              class="rounded-dialog border border-gray-200/80 bg-gray-50 p-5 dark:border-white/10 dark:bg-dark-900"
+              class="rounded-dialog border border-gray-200/80 bg-surface-subtle p-5 dark:border-white/10"
               aria-hidden="true"
               aria-busy="true"
               data-loading-skeleton
@@ -467,21 +467,24 @@
 
           <div
             v-else-if="visiblePlazaModels.length === 0"
-            class="mt-10 rounded-dialog border border-gray-200/80 bg-gray-50 px-6 py-10 text-center text-sm text-gray-500 dark:border-white/10 dark:bg-dark-900 dark:text-dark-400"
+            class="mt-10 flex flex-col items-center justify-center gap-2 rounded-dialog border border-gray-200/80 bg-surface px-6 py-10 text-center text-sm text-gray-500 dark:border-white/10 dark:text-dark-400"
           >
-            {{ homeMarketplaceError ? t('home.providers.unavailable') : t('home.providers.empty') }}
+            <Icon name="inbox" size="lg" class="text-gray-300 dark:text-dark-600" />
+            <span>{{
+              homeMarketplaceError ? t('home.providers.unavailable') : t('home.providers.empty')
+            }}</span>
           </div>
 
           <div v-else class="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <article
               v-for="item in visiblePlazaModels"
               :key="item.key"
-              class="flex flex-col justify-between rounded-dialog border border-gray-200/80 bg-gray-50 p-5 transition duration-fast hover:-translate-y-0.5 hover:bg-white hover:shadow-md dark:border-dark-500 dark:bg-dark-950 dark:hover:bg-dark-800"
+              class="flex flex-col justify-between rounded-dialog border border-gray-200/80 bg-surface-subtle p-5 transition duration-fast hover:-translate-y-0.5 hover:bg-surface-hover hover:shadow-md dark:border-dark-500"
             >
               <div>
                 <div class="flex items-center justify-between gap-2">
                   <span
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-surface bg-white shadow-sm dark:bg-white/10"
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-surface bg-surface shadow-sm"
                   >
                     <ModelIcon :model="item.model.id" size="18px" />
                   </span>
@@ -531,7 +534,7 @@
 
     <!-- Full-width footer preserving branding, operator text lines, and quick links. -->
     <footer
-      class="relative z-10 border-t border-gray-200/80 bg-gray-50 px-6 py-12 dark:border-white/10 dark:bg-dark-950 md:px-12"
+      class="relative z-10 border-t border-gray-200/80 bg-surface-subtle px-6 py-12 dark:border-white/10 md:px-12"
     >
       <div class="mx-auto max-w-5xl">
         <div

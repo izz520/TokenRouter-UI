@@ -63,15 +63,15 @@ type CreateGroupRequest struct {
 	// policy.
 	SessionIsolationEnabled bool `json:"session_isolation_enabled"` // cross-group session isolation input
 
-	// AllowImageGeneration and AllowBatchImageGeneration supply legacy
-	// permissions when complete protocols are omitted or legacy protocols are
-	// selected. GroupAdmin enables the legacy batch flag only when the image
-	// flag is also true, then derives final mirrors from the accepted protocol
-	// set.
-	AllowImageGeneration      bool `json:"allow_image_generation"`       // legacy image permission input
-	AllowBatchImageGeneration bool `json:"allow_batch_image_generation"` // legacy image-batch permission input
+	// AllowImageGeneration supplies legacy image permission when complete
+	// protocols are omitted or legacy protocols are selected; GroupAdmin derives
+	// the final mirror from the accepted protocol set.
+	AllowImageGeneration bool `json:"allow_image_generation"` // legacy image permission input
 
 	ClaudeCodeOnly bool `json:"claude_code_only"` // Claude Code client restriction
+	// ClaudeCodeAllowedClients lists the official Claude Code surfaces permitted
+	// when ClaudeCodeOnly is enabled; nil defaults to all five official surfaces.
+	ClaudeCodeAllowedClients []protocol.ClaudeCodeClientType `json:"claude_code_allowed_clients"` // permitted Claude Code client surfaces
 	// FallbackGroupID selects an existing alternate for clients rejected by
 	// ClaudeCodeOnly; GroupAdmin validates the supplied target before creating
 	// the group.
@@ -129,6 +129,15 @@ type CreateGroupRequest struct {
 	// OpenAIFastDisallowedAction selects block, downgrade, or filter for
 	// disallowed accelerated tiers; an empty string defaults to downgrade.
 	OpenAIFastDisallowedAction string `json:"openai_fast_disallowed_action"` // disallowed accelerated tier action
+	// AnthropicFastPolicy, AnthropicContext1MPolicy, and the Anthropic cache
+	// fields configure Anthropic Fast Mode, 1M Context, prompt-cache breakpoint
+	// placement, and cache TTL rewrites; empty strings default to filter, pass,
+	// passthrough, explicit, and follow_request.
+	AnthropicFastPolicy            string `json:"anthropic_fast_policy"`             // group Anthropic Fast Mode policy
+	AnthropicContext1MPolicy       string `json:"anthropic_context_1m_policy"`       // group Anthropic 1M Context policy
+	AnthropicCacheBreakpointPolicy string `json:"anthropic_cache_breakpoint_policy"` // group Anthropic cache breakpoint policy
+	AnthropicCacheBreakpointMode   string `json:"anthropic_cache_breakpoint_mode"`   // group Anthropic cache breakpoint mode
+	AnthropicCacheTTLPolicy        string `json:"anthropic_cache_ttl_policy"`        // group Anthropic cache TTL policy
 
 	// RequireOAuthOnly requests runtime candidates with OAuth or Setup Token
 	// credentials. Provider-copy filtering excludes API Key records; runtime
@@ -192,17 +201,17 @@ type UpdateGroupRequest struct {
 	// empty string leaves the stored activation state unchanged.
 	Status string `json:"status" binding:"omitempty,oneof=active inactive"` // active or inactive state patch
 
-	// AllowImageGeneration and AllowBatchImageGeneration retain omitted
-	// compatibility values. Legacy writes apply supplied flags to the protocol
-	// selection; a false working image flag clears the batch mirror before the
-	// batch patch, so enabling batches also requires image permission. Complete
-	// AllowedProtocols input supplies the authoritative final mirrors.
-	AllowImageGeneration      *bool `json:"allow_image_generation"`       // legacy image permission input
-	AllowBatchImageGeneration *bool `json:"allow_batch_image_generation"` // legacy image-batch permission input
+	// AllowImageGeneration retains the omitted compatibility value when nil.
+	// Legacy writes apply a supplied flag to the protocol selection; complete
+	// AllowedProtocols input supplies the authoritative final mirror.
+	AllowImageGeneration *bool `json:"allow_image_generation"` // legacy image permission input
 
 	// ClaudeCodeOnly retains the stored restriction when nil; a supplied false
 	// clears the client restriction before the updated group is saved.
 	ClaudeCodeOnly *bool `json:"claude_code_only"` // Claude Code client restriction
+	// ClaudeCodeAllowedClients retains the stored surface allowlist when nil; a
+	// supplied array replaces the permitted official Claude Code surfaces.
+	ClaudeCodeAllowedClients *[]protocol.ClaudeCodeClientType `json:"claude_code_allowed_clients"` // permitted Claude Code client surfaces
 	// FallbackGroupID retains the stored alternate when nil; a positive ID
 	// selects a validated group and zero or a negative ID clears it.
 	FallbackGroupID *int64 `json:"fallback_group_id"` // client restriction fallback group
@@ -260,6 +269,15 @@ type UpdateGroupRequest struct {
 	// OpenAIFastDisallowedAction retains the stored action when nil; a supplied
 	// blank string resets the action to GroupAdmin's default downgrade action.
 	OpenAIFastDisallowedAction *string `json:"openai_fast_disallowed_action"` // disallowed accelerated tier action
+	// AnthropicFastPolicy, AnthropicContext1MPolicy, and the Anthropic cache
+	// fields retain stored policies when nil; blank strings reset Fast Mode to
+	// filter, 1M Context to pass, cache breakpoints to passthrough, breakpoint
+	// mode to explicit, and cache TTL to follow_request.
+	AnthropicFastPolicy            *string `json:"anthropic_fast_policy"`             // group Anthropic Fast Mode policy
+	AnthropicContext1MPolicy       *string `json:"anthropic_context_1m_policy"`       // group Anthropic 1M Context policy
+	AnthropicCacheBreakpointPolicy *string `json:"anthropic_cache_breakpoint_policy"` // group Anthropic cache breakpoint policy
+	AnthropicCacheBreakpointMode   *string `json:"anthropic_cache_breakpoint_mode"`   // group Anthropic cache breakpoint mode
+	AnthropicCacheTTLPolicy        *string `json:"anthropic_cache_ttl_policy"`        // group Anthropic cache TTL policy
 
 	// RequireOAuthOnly retains the stored restriction when nil; a supplied true
 	// limits runtime candidates to OAuth or Setup Token credentials.
@@ -534,8 +552,8 @@ func (h *GroupHandler) Create(c *gin.Context) {
 		SessionIsolationEnabled:         req.SessionIsolationEnabled,
 		RoutingPolicy:                   req.RoutingPolicy,
 		AllowImageGeneration:            req.AllowImageGeneration,
-		AllowBatchImageGeneration:       req.AllowBatchImageGeneration,
 		ClaudeCodeOnly:                  req.ClaudeCodeOnly,
+		ClaudeCodeAllowedClients:        req.ClaudeCodeAllowedClients,
 		FallbackGroupID:                 req.FallbackGroupID,
 		FallbackGroupIDOnInvalidRequest: req.FallbackGroupIDOnInvalidRequest,
 		UnavailableFallbackGroupID:      req.UnavailableFallbackGroupID,
@@ -553,6 +571,11 @@ func (h *GroupHandler) Create(c *gin.Context) {
 		OpenAIFastPolicy:                req.OpenAIFastPolicy,
 		OpenAIFastAllowedTiers:          req.OpenAIFastAllowedTiers,
 		OpenAIFastDisallowedAction:      req.OpenAIFastDisallowedAction,
+		AnthropicFastPolicy:             req.AnthropicFastPolicy,
+		AnthropicContext1MPolicy:        req.AnthropicContext1MPolicy,
+		AnthropicCacheBreakpointPolicy:  req.AnthropicCacheBreakpointPolicy,
+		AnthropicCacheBreakpointMode:    req.AnthropicCacheBreakpointMode,
+		AnthropicCacheTTLPolicy:         req.AnthropicCacheTTLPolicy,
 		RequireOAuthOnly:                req.RequireOAuthOnly,
 		RequirePrivacySet:               req.RequirePrivacySet,
 		DefaultMappedModel:              req.DefaultMappedModel,
@@ -674,8 +697,8 @@ func (h *GroupHandler) Update(c *gin.Context) {
 		Status:                          req.Status,
 		RoutingPolicy:                   req.RoutingPolicy,
 		AllowImageGeneration:            req.AllowImageGeneration,
-		AllowBatchImageGeneration:       req.AllowBatchImageGeneration,
 		ClaudeCodeOnly:                  req.ClaudeCodeOnly,
+		ClaudeCodeAllowedClients:        req.ClaudeCodeAllowedClients,
 		FallbackGroupID:                 req.FallbackGroupID,
 		FallbackGroupIDOnInvalidRequest: req.FallbackGroupIDOnInvalidRequest,
 		UnavailableFallbackGroupID:      req.UnavailableFallbackGroupID,
@@ -693,6 +716,11 @@ func (h *GroupHandler) Update(c *gin.Context) {
 		OpenAIFastPolicy:                req.OpenAIFastPolicy,
 		OpenAIFastAllowedTiers:          req.OpenAIFastAllowedTiers,
 		OpenAIFastDisallowedAction:      req.OpenAIFastDisallowedAction,
+		AnthropicFastPolicy:             req.AnthropicFastPolicy,
+		AnthropicContext1MPolicy:        req.AnthropicContext1MPolicy,
+		AnthropicCacheBreakpointPolicy:  req.AnthropicCacheBreakpointPolicy,
+		AnthropicCacheBreakpointMode:    req.AnthropicCacheBreakpointMode,
+		AnthropicCacheTTLPolicy:         req.AnthropicCacheTTLPolicy,
 		RequireOAuthOnly:                req.RequireOAuthOnly,
 		RequirePrivacySet:               req.RequirePrivacySet,
 		DefaultMappedModel:              req.DefaultMappedModel,

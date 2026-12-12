@@ -262,9 +262,9 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *routi
 		SetStatus(groupIn.Status).
 		SetSessionIsolationEnabled(groupIn.SessionIsolationEnabled).
 		SetAllowImageGeneration(groupIn.AllowImageGeneration).
-		SetAllowBatchImageGeneration(groupIn.AllowBatchImageGeneration).
 		SetRoutingPolicy(routingPolicy).
 		SetClaudeCodeOnly(groupIn.ClaudeCodeOnly).
+		SetClaudeCodeAllowedClients(groupIn.EffectiveClaudeCodeAllowedClients()).
 		SetNillableFallbackGroupID(groupIn.FallbackGroupID).
 		SetNillableFallbackGroupIDOnInvalidRequest(groupIn.FallbackGroupIDOnInvalidRequest).
 		SetNillableUnavailableFallbackGroupID(groupIn.UnavailableFallbackGroupID).
@@ -279,6 +279,11 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *routi
 		SetOpenaiFastPolicy(groupIn.EffectiveOpenAIFastPolicy()).
 		SetOpenaiFastAllowedTiers(groupIn.EffectiveOpenAIFastAllowedTiers()).
 		SetOpenaiFastDisallowedAction(groupIn.EffectiveOpenAIFastDisallowedAction()).
+		SetAnthropicFastPolicy(groupIn.EffectiveAnthropicFastPolicy()).
+		SetAnthropicContext1mPolicy(groupIn.EffectiveAnthropicContext1MPolicy()).
+		SetAnthropicCacheBreakpointPolicy(groupIn.EffectiveAnthropicCacheBreakpointPolicy()).
+		SetAnthropicCacheBreakpointMode(groupIn.EffectiveAnthropicCacheBreakpointMode()).
+		SetAnthropicCacheTTLPolicy(groupIn.EffectiveAnthropicCacheTTLPolicy()).
 		SetRequireOauthOnly(groupIn.RequireOAuthOnly).
 		SetRequirePrivacySet(groupIn.RequirePrivacySet).
 		SetDefaultMappedModel(groupIn.DefaultMappedModel).
@@ -466,9 +471,9 @@ func (r *GroupStore) Update(ctx context.Context, groupIn *routing.Group) error {
 		SetStatus(groupIn.Status).
 		SetSessionIsolationEnabled(groupIn.SessionIsolationEnabled).
 		SetAllowImageGeneration(groupIn.AllowImageGeneration).
-		SetAllowBatchImageGeneration(groupIn.AllowBatchImageGeneration).
 		SetRoutingPolicy(routingPolicy).
 		SetClaudeCodeOnly(groupIn.ClaudeCodeOnly).
+		SetClaudeCodeAllowedClients(groupIn.EffectiveClaudeCodeAllowedClients()).
 		SetModelRoutingEnabled(groupIn.ModelRoutingEnabled).
 		SetMcpXMLInject(groupIn.MCPXMLInject).
 		SetAllowedProtocols(groupIn.AllowedProtocols).
@@ -480,6 +485,11 @@ func (r *GroupStore) Update(ctx context.Context, groupIn *routing.Group) error {
 		SetOpenaiFastPolicy(groupIn.EffectiveOpenAIFastPolicy()).
 		SetOpenaiFastAllowedTiers(groupIn.EffectiveOpenAIFastAllowedTiers()).
 		SetOpenaiFastDisallowedAction(groupIn.EffectiveOpenAIFastDisallowedAction()).
+		SetAnthropicFastPolicy(groupIn.EffectiveAnthropicFastPolicy()).
+		SetAnthropicContext1mPolicy(groupIn.EffectiveAnthropicContext1MPolicy()).
+		SetAnthropicCacheBreakpointPolicy(groupIn.EffectiveAnthropicCacheBreakpointPolicy()).
+		SetAnthropicCacheBreakpointMode(groupIn.EffectiveAnthropicCacheBreakpointMode()).
+		SetAnthropicCacheTTLPolicy(groupIn.EffectiveAnthropicCacheTTLPolicy()).
 		SetRequireOauthOnly(groupIn.RequireOAuthOnly).
 		SetRequirePrivacySet(groupIn.RequirePrivacySet).
 		SetDefaultMappedModel(groupIn.DefaultMappedModel).

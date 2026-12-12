@@ -41,12 +41,6 @@ type billingSettingsRequest struct {
 	// LongContextPricingEnabled controls catalog context rules; configured
 	// price-card intervals remain applicable when the supplied setting is false.
 	LongContextPricingEnabled *bool `json:"long_context_pricing_enabled"` // built-in context pricing patch
-	// BatchImageDiscountMultiplier and BatchImageHoldMultiplier scale batch
-	// settlement and reservation amounts. Nil retains the current factors;
-	// BillingSettingsPatch.Apply rejects a hold factor smaller than the discount
-	// factor.
-	BatchImageDiscountMultiplier *float64 `json:"batch_image_discount_multiplier"` // batch settlement discount factor
-	BatchImageHoldMultiplier     *float64 `json:"batch_image_hold_multiplier"`     // batch reservation amount factor
 	// WebSearchPricePerCall, SearchPricePer1k, AudioRealtimePricePerMin,
 	// AudioTTSPricePerMillionChars, AudioSTTPricePerHour, DeepSeekSearchPricePer1k,
 	// DeepSeekFetchPricePer1k, DeepSeekOCRPricePer1kPages,
@@ -80,6 +74,15 @@ func (p *optionalBillingPrice) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, &p.Value)
 }
 
+// JSONSchemaDefinition returns the nullable numeric wire schema consumed by
+// management API schema generation for operation-price overrides.
+func (optionalBillingPrice) JSONSchemaDefinition() map[string]any {
+	return map[string]any{
+		"type":        []string{"number", "null"},
+		"description": "Optional non-negative USD price override; omit to keep the existing value, pass null to clear the override, or pass 0 for free pricing.",
+	}
+}
+
 // patch returns the supplied billing settings for application by
 // BillingSettingsPatch.Apply. It retains decoded pointers and operation-price
 // presence, so the consumer can distinguish an unchanged value from a cleared
@@ -91,8 +94,6 @@ func (r billingSettingsRequest) patch() routing.BillingSettingsPatch {
 		PeakEnd:                         r.PeakEnd,
 		PeakRateMultiplier:              r.PeakRateMultiplier,
 		LongContextPricingEnabled:       r.LongContextPricingEnabled,
-		BatchImageDiscountMultiplier:    r.BatchImageDiscountMultiplier,
-		BatchImageHoldMultiplier:        r.BatchImageHoldMultiplier,
 		WebSearchPricePerCall:           r.WebSearchPricePerCall.PriceUpdate,
 		SearchPricePer1k:                r.SearchPricePer1k.PriceUpdate,
 		AudioRealtimePricePerMin:        r.AudioRealtimePricePerMin.PriceUpdate,

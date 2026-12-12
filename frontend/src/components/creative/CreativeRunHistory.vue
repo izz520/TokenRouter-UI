@@ -36,13 +36,13 @@
   <MotionTransition name="history-drawer">
     <aside
       v-if="open"
-      class="canvas-island absolute bottom-3 right-3 top-3 z-40 flex w-[calc(100%-3.75rem)] max-w-md flex-col overflow-hidden rounded-surface max-md:bg-white max-md:dark:bg-dark-900 md:w-[var(--creative-history-w,20rem)] md:max-w-none"
+      class="canvas-island absolute bottom-3 right-3 top-3 z-40 flex w-[calc(100%-3.75rem)] max-w-md flex-col overflow-hidden rounded-surface max-md:bg-surface md:w-[var(--creative-history-w,20rem)] md:max-w-none"
       :aria-label="t('creative.history.title')"
     >
-      <div class="flex items-center gap-1 border-b border-primary-900/8 p-1 dark:border-dark-600">
+      <div class="flex items-center gap-1 border-b border-black/6 p-1 dark:border-dark-600">
         <span
           ref="headerIconRef"
-          class="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center text-primary-600 dark:text-primary-500"
+          class="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center text-gray-600 dark:text-dark-300"
           :class="bumping && 'history-bump'"
           @animationend="onBumpEnd"
         >
@@ -85,7 +85,7 @@
             :class="
               studio.currentRun.value?.id === run.id || expandedRunId === run.id
                 ? 'bg-primary-500/8'
-                : 'hover:bg-gray-50 dark:hover:bg-dark-800'
+                : 'hover:bg-surface-hover'
             "
           >
             <button type="button" class="w-full px-2.5 py-2 text-left" @click="toggleRun(run.id)">
@@ -122,6 +122,13 @@
               >
                 {{ paramsFor(run.id)!.prompt }}
               </p>
+              <p
+                v-if="collapsedDiagnosticText(run) && expandedRunId !== run.id"
+                class="mt-1 truncate text-xs text-red-600 dark:text-red-400"
+                data-testid="creative-run-error-summary"
+              >
+                {{ collapsedDiagnosticText(run) }}
+              </p>
               <div
                 class="mt-1 flex items-center gap-2 text-xs tabular-nums text-gray-400 dark:text-dark-400"
               >
@@ -149,7 +156,7 @@
               <div v-if="expandedRunId === run.id" class="history-details-grid">
                 <div class="min-h-0 overflow-hidden">
                   <div class="space-y-2 px-2.5 pb-2.5">
-                    <div class="space-y-2 rounded-control bg-white p-2 dark:bg-dark-950">
+                    <div class="space-y-2 rounded-control bg-surface p-2">
                       <div v-if="paramsFor(run.id)" class="flex items-start gap-1">
                         <p
                           class="max-h-40 min-w-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-gray-800 dark:text-dark-100"
@@ -195,13 +202,25 @@
                           {{ tag.value }}
                         </span>
                       </div>
+                      <p
+                        v-if="hasTokenUsage(run)"
+                        class="text-xs tabular-nums text-gray-400 dark:text-dark-400"
+                        data-testid="creative-run-token-usage"
+                      >
+                        {{
+                          t('creative.result.tokenUsage', {
+                            input: formatTokens(run.usage?.input_tokens ?? 0),
+                            output: formatTokens(run.usage?.output_tokens ?? 0),
+                          })
+                        }}
+                      </p>
                     </div>
                     <div
                       v-if="isActive(run)"
                       class="flex items-center gap-3 text-xs text-gray-500 dark:text-dark-300"
                     >
                       <div
-                        class="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-control bg-white dark:bg-dark-950"
+                        class="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-control bg-surface"
                       >
                         <Icon
                           name="loader"
@@ -226,11 +245,11 @@
                         </span>
                       </div>
                     </div>
-                    <template v-else-if="run.outputs?.length">
+                    <template v-else-if="hasDeliverableOutputs(run)">
                       <div
                         v-for="output in run.outputs"
                         :key="output.output_index"
-                        class="history-output group relative flex w-full items-center justify-center overflow-hidden rounded-control bg-white dark:bg-dark-950"
+                        class="history-output group relative flex w-full items-center justify-center overflow-hidden rounded-control bg-surface"
                       >
                         <img
                           v-if="assetFor(run.id, output.output_index)"
@@ -277,6 +296,44 @@
                         </div>
                       </div>
                     </template>
+                    <div
+                      v-else-if="shouldShowDiagnosticCard(run)"
+                      class="space-y-1.5 rounded-control border border-red-500/20 bg-red-500/6 p-2.5 text-xs"
+                      data-testid="creative-run-diagnostic"
+                    >
+                      <div
+                        class="flex items-start gap-1.5 font-medium text-red-700 dark:text-red-300"
+                      >
+                        <Icon
+                          name="exclamationCircle"
+                          size="xs"
+                          class="mt-0.5 flex-shrink-0"
+                          :animate-on-hover="false"
+                        />
+                        <span>{{ diagnosticTitle(run) }}</span>
+                      </div>
+                      <p
+                        v-if="diagnosticDetail(run)"
+                        class="break-words leading-relaxed text-red-600/90 dark:text-red-300/90"
+                        data-testid="creative-run-diagnostic-message"
+                      >
+                        {{ diagnosticDetail(run) }}
+                      </p>
+                      <p class="leading-relaxed text-gray-600 dark:text-dark-300">
+                        {{ diagnosticHint(run) }}
+                      </p>
+                      <div v-if="paramsFor(run.id)" class="pt-1">
+                        <button
+                          type="button"
+                          class="inline-flex items-center gap-1 rounded-compact border border-black/12 bg-surface px-2 py-1 text-xs font-medium text-ink transition-colors hover:bg-surface-hover dark:border-dark-500"
+                          data-testid="creative-diagnostic-reuse"
+                          @click="reuseParams(run.id)"
+                        >
+                          <Icon name="edit" size="xs" />
+                          <span>{{ t('creative.diagnostics.editInComposer') }}</span>
+                        </button>
+                      </div>
+                    </div>
                     <p v-else class="text-xs text-gray-400 dark:text-dark-400">
                       {{ t('creative.history.noOutputs') }}
                     </p>
@@ -304,9 +361,13 @@
             <Skeleton :width="76" :height="12" />
           </div>
         </div>
-        <p v-else class="py-8 text-center text-xs text-gray-400 dark:text-dark-400">
-          {{ t('creative.history.empty') }}
-        </p>
+        <div
+          v-else
+          class="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center text-sm text-gray-500 dark:text-dark-400"
+        >
+          <Icon name="history" size="lg" class="text-gray-300 dark:text-dark-600" />
+          <span>{{ t('creative.history.empty') }}</span>
+        </div>
       </div>
     </aside>
   </MotionTransition>
@@ -321,7 +382,12 @@ import { onKeyStroke, useMediaQuery } from '@vueuse/core'
 import { saveAs } from 'file-saver'
 import Icon from '@/components/icons/Icon.vue'
 import { CREATIVE_RUN_TERMINAL_STATUSES, type CreativeRun } from '@/api/creative'
-import { formatDateTime, formatRelativeTime } from '@/utils/format'
+import { formatDateTime, formatRelativeTime, formatTokens } from '@/utils/format'
+import {
+  KNOWN_CREATIVE_DIAGNOSTIC_CODES,
+  formatCreativeDiagnosticDetail,
+  resolveEffectiveDiagnosticCode,
+} from '@/utils/creativePricingAndGeometry'
 import { creativeTimestampToMs, formatCreativeRunElapsed } from '@/utils/creativeRunTime'
 import { outputAssetKey, type LocalAsset, type LocalRunParams } from '@/utils/creativeLocalStore'
 import { CREATIVE_OUTPUT_DRAG_MIME, serializeCreativeOutputDrag } from '@/utils/creativeDrag'
@@ -443,7 +509,17 @@ function onBumpEnd(event: AnimationEvent): void {
   if (event.animationName === 'history-bump') bumping.value = false
 }
 
-defineExpose({ historyButtonRef, bump })
+/**
+ * openRun opens the history sidebar and expands the requested run row so the
+ * composer status banner can jump directly to a failed task's diagnostic card.
+ */
+function openRun(runId: string): void {
+  if (!runId) return
+  open.value = true
+  expandedRunId.value = runId
+}
+
+defineExpose({ historyButtonRef, bump, openRun })
 /**
  * elapsedNow and elapsedTimer advance task duration labels only while the
  * shared history includes active work.
@@ -500,9 +576,10 @@ interface ParamTag {
  * paramTags combines server run metadata with locally remembered submission
  * parameters for display. Local size and ratio values take precedence when
  * present, while operation and requested output count remain available from the
- * run itself. Browser-only fields such as group, quality, and reference count
- * appear only when their local values exist. Empty tags are omitted, and
- * translated option values retain their raw values as the translation fallback.
+ * run itself. Browser-only fields such as group, quality, complexity, and
+ * reference count appear only when their local values exist. Empty tags are
+ * omitted, and translated option values retain their raw values as the
+ * translation fallback.
  */
 function paramTags(run: CreativeRun): ParamTag[] {
   const params = paramsFor(run.id)
@@ -515,8 +592,14 @@ function paramTags(run: CreativeRun): ParamTag[] {
   }
   push('operation', t(`creative.operations.${run.operation}`, run.operation))
   push('group', params?.groupName, t('creative.history.params.group'))
-  push('size', params?.imageSize || run.image_size, t('creative.history.params.size'))
-  if (run.output_format === 'gif' || params?.outputFormat === 'gif') {
+  const sizeValue = params?.imageSize || run.image_size
+  push(
+    'size',
+    sizeValue?.toLowerCase() === 'auto' ? t('creative.composer.autoSize') : sizeValue,
+    t('creative.history.params.size'),
+  )
+  const activeFormat = (run.output_format || params?.outputFormat || '').toLowerCase()
+  if (activeFormat === 'gif') {
     push('format', 'GIF', t('creative.panel.outputFormat'))
     push(
       'frames',
@@ -528,6 +611,11 @@ function paramTags(run: CreativeRun): ParamTag[] {
       String(run.frame_duration_ms ?? params?.frameDurationMS ?? 200),
       t('creative.panel.frameDuration'),
     )
+  } else if (activeFormat && activeFormat !== 'png') {
+    push('format', activeFormat.toUpperCase(), t('creative.panel.outputFormat'))
+  }
+  if (params?.outputCompression != null && (activeFormat === 'jpeg' || activeFormat === 'webp')) {
+    push('compression', `${params.outputCompression}%`, t('creative.history.params.compression'))
   }
   const ratio = params?.aspectRatio || run.aspect_ratio
   push(
@@ -541,11 +629,29 @@ function paramTags(run: CreativeRun): ParamTag[] {
       t(`creative.qualities.${params.quality}`, params.quality),
       t('creative.panel.quality'),
     )
+  if (params?.complexity)
+    push(
+      'complexity',
+      t(`creative.complexities.${params.complexity}`, params.complexity),
+      t('creative.history.params.complexity'),
+    )
   if (params?.background)
     push(
       'background',
       t(`creative.backgrounds.${params.background}`, params.background),
       t('creative.panel.background'),
+    )
+  if (params?.style)
+    push(
+      'style',
+      t(`creative.styles.${params.style}`, params.style),
+      t('creative.history.params.style'),
+    )
+  if (params?.inputFidelity)
+    push(
+      'fidelity',
+      t(`creative.inputFidelities.${params.inputFidelity}`, params.inputFidelity),
+      t('creative.history.params.fidelity'),
     )
   if (params?.thinkingLevel)
     push(
@@ -692,6 +798,103 @@ function downloadOutput(runId: string, outputIndex: number, mimeType?: string): 
 }
 
 /**
+ * hasDeliverableOutputs reports whether a run has output records that should
+ * render as image tiles rather than a failure diagnostic card. Expired
+ * result_lost runs render tiles only when a local cached Blob survived in
+ * IndexedDB; otherwise they fall through to the RESULT_EXPIRED diagnostic card.
+ */
+function hasDeliverableOutputs(run: CreativeRun): boolean {
+  const outputs = run.outputs
+  if (!Array.isArray(outputs) || outputs.length === 0) return false
+  if (run.status === 'result_lost') {
+    return outputs.some((output) => Boolean(assetFor(run.id, output.output_index)))
+  }
+  if (run.status !== 'failed') return true
+  return outputs.some((output) => output.status === 'succeeded' || output.status === 'acked')
+}
+
+/**
+ * hasTokenUsage reports whether a run carries observed or fallback token counts.
+ */
+function hasTokenUsage(run: CreativeRun): boolean {
+  return Boolean(
+    run.usage && ((run.usage.input_tokens ?? 0) > 0 || (run.usage.output_tokens ?? 0) > 0),
+  )
+}
+
+/**
+ * rawDiagnosticMessage extracts the first nonempty run or output failure text
+ * before server-fallback suppression is applied.
+ */
+function rawDiagnosticMessage(run: CreativeRun): string {
+  const direct = run.error_message?.trim()
+  if (direct) return direct
+  return run.outputs?.find((o) => o.error_message?.trim())?.error_message?.trim() ?? ''
+}
+
+/**
+ * effectiveErrorCode extracts the run-level or first output-level diagnostic
+ * code and normalizes legacy generic moderation classifications.
+ */
+function effectiveErrorCode(run: CreativeRun): string {
+  const direct = run.error_code?.trim()
+  const outputCode = run.outputs?.find((o) => o.error_code?.trim())?.error_code?.trim()
+  return resolveEffectiveDiagnosticCode(direct || outputCode, rawDiagnosticMessage(run), run.status)
+}
+
+/**
+ * diagnosticDetail returns specific sanitized failure text while omitting
+ * generic server fallback strings that duplicate localized diagnostic hints.
+ */
+function diagnosticDetail(run: CreativeRun): string {
+  return formatCreativeDiagnosticDetail(effectiveErrorCode(run), rawDiagnosticMessage(run))
+}
+
+/**
+ * diagnosticTitle maps the run's diagnostic code to a localized category heading.
+ */
+function diagnosticTitle(run: CreativeRun): string {
+  const code = effectiveErrorCode(run)
+  if (code && KNOWN_CREATIVE_DIAGNOSTIC_CODES.has(code)) {
+    return t(`creative.diagnostics.codes.${code}.title`)
+  }
+  return t('creative.diagnostics.defaultTitle')
+}
+
+/**
+ * diagnosticHint maps the run's diagnostic code to actionable user guidance.
+ */
+function diagnosticHint(run: CreativeRun): string {
+  const code = effectiveErrorCode(run)
+  if (code && KNOWN_CREATIVE_DIAGNOSTIC_CODES.has(code)) {
+    return t(`creative.diagnostics.codes.${code}.hint`)
+  }
+  return t('creative.diagnostics.defaultHint')
+}
+
+/**
+ * shouldShowDiagnosticCard reports whether an expanded row should present the
+ * failure diagnostic card instead of the generic empty-outputs label.
+ */
+function shouldShowDiagnosticCard(run: CreativeRun): boolean {
+  if (run.status !== 'failed' && run.status !== 'result_lost') return false
+  return Boolean(effectiveErrorCode(run) || diagnosticDetail(run))
+}
+
+/**
+ * collapsedDiagnosticText formats a single-line summary for collapsed failed rows
+ * when server diagnostic evidence is present.
+ */
+function collapsedDiagnosticText(run: CreativeRun): string {
+  if (run.status !== 'failed' && run.status !== 'result_lost') return ''
+  const detail = diagnosticDetail(run)
+  const code = effectiveErrorCode(run)
+  if (!detail && !code) return ''
+  const title = diagnosticTitle(run)
+  return detail ? `${title} · ${detail}` : title
+}
+
+/**
  * isActive reports whether the run remains outside the terminal status set.
  */
 function isActive(run: CreativeRun): boolean {
@@ -819,11 +1022,11 @@ async function refresh(): Promise<void> {
 }
 
 .history-param-btn {
-  @apply inline-flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-control text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:text-dark-400 dark:hover:bg-dark-800 dark:hover:text-dark-100;
+  @apply inline-flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-control text-gray-400 transition-colors hover:bg-surface-hover hover:text-gray-700 dark:text-dark-400 dark:hover:text-dark-100;
 }
 
 .history-param-tag {
-  @apply inline-flex items-center gap-1 rounded-control bg-gray-100 px-1.5 py-0.5 text-xs text-gray-700 dark:bg-dark-800 dark:text-dark-200;
+  @apply inline-flex items-center gap-1 rounded-control bg-surface-subtle px-1.5 py-0.5 text-xs text-gray-700 dark:text-dark-200;
 }
 
 /* Hover-capable devices reveal actions on hover or keyboard focus. The hover-none override keeps those controls visible for touch interaction. */

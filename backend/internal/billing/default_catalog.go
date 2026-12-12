@@ -41,7 +41,7 @@ func (s *Calculator) WithPriceCatalog(catalog PriceCatalog) *Calculator {
 // quotes. Source maps and displayed amount storage are built for this
 // response.
 //
-// Token display uses the calculation rules for standard, Fast, Flex and
+// Token display uses the calculation rules for standard, Fast, Ultrafast, and
 // long-context amounts, preserving missing optional buckets as absent values
 // and known zero amounts as priced. Context intervals combine their absolute amounts with
 // the root multipliers used by settlement. Valid video tables expose all their dimensions, while
@@ -100,8 +100,21 @@ func (s *Calculator) DefaultModelPrice(model, platform, mode string) pricing.Def
 		}
 		// Quote recognized image dimensions independently; missing size-map entries
 		// remain absent instead of borrowing a flat amount outside that table's
-		// available dimensions.
-		for _, size := range []string{"1K", "2K", "4K"} {
+		// available dimensions. Optional 512 and 8K tiers appear only when the
+		// catalog entry explicitly declares them in ImagePrices.
+		candidateSizes := make([]string, 0, 5)
+		if raw != nil {
+			if _, has512 := raw.ImagePrices[pricing.ImageBillingSize512]; has512 {
+				candidateSizes = append(candidateSizes, pricing.ImageBillingSize512)
+			}
+		}
+		candidateSizes = append(candidateSizes, "1K", "2K", "4K")
+		if raw != nil {
+			if _, has8K := raw.ImagePrices[pricing.ImageBillingSize8K]; has8K {
+				candidateSizes = append(candidateSizes, pricing.ImageBillingSize8K)
+			}
+		}
+		for _, size := range candidateSizes {
 			price, ok := pricing.DefaultImagePrice(raw, size)
 			if !ok {
 				continue
@@ -128,8 +141,8 @@ func (s *Calculator) DefaultModelPrice(model, platform, mode string) pricing.Def
 	if tiers.Fast {
 		result.Prices = append(result.Prices, defaultTokenPrices(base, raw, "fast_", "priority", false, at)...)
 	}
-	if tiers.Flex {
-		result.Prices = append(result.Prices, defaultTokenPrices(base, raw, "flex_", "flex", false, at)...)
+	if tiers.Ultrafast {
+		result.Prices = append(result.Prices, defaultTokenPrices(base, raw, "ultrafast_", "ultrafast", false, at)...)
 	}
 	if base.MaxReasoningEffortMultiplier != nil {
 		add("max_reasoning", *base.MaxReasoningEffortMultiplier, "multiplier")
@@ -144,8 +157,8 @@ func (s *Calculator) DefaultModelPrice(model, platform, mode string) pricing.Def
 		if tiers.Fast {
 			result.Prices = append(result.Prices, defaultTokenPrices(base, raw, "long_fast_", "priority", true, at)...)
 		}
-		if tiers.Flex {
-			result.Prices = append(result.Prices, defaultTokenPrices(base, raw, "long_flex_", "flex", true, at)...)
+		if tiers.Ultrafast {
+			result.Prices = append(result.Prices, defaultTokenPrices(base, raw, "long_ultrafast_", "ultrafast", true, at)...)
 		}
 	}
 
@@ -166,8 +179,8 @@ func (s *Calculator) DefaultModelPrice(model, platform, mode string) pricing.Def
 			if bandTiers.Fast {
 				prices = append(prices, defaultTokenPrices(intervalPricing, raw, "fast_", "priority", false, at)...)
 			}
-			if bandTiers.Flex {
-				prices = append(prices, defaultTokenPrices(intervalPricing, raw, "flex_", "flex", false, at)...)
+			if bandTiers.Ultrafast {
+				prices = append(prices, defaultTokenPrices(intervalPricing, raw, "ultrafast_", "ultrafast", false, at)...)
 			}
 			result.ContextIntervals = append(result.ContextIntervals, pricing.DefaultPriceInterval{MinTokens: start, MaxTokens: end, Prices: prices})
 			if end != nil {

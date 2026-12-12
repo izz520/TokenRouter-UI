@@ -3,7 +3,7 @@
     <!-- The toggle exposes expansion state while its trailing arrow follows the same state visually. -->
     <button
       type="button"
-      class="mt-3 flex w-full items-center justify-between gap-2 border-t border-gray-100 pt-3 text-sm font-medium text-primary-600 transition hover:text-primary-700 dark:border-dark-700 dark:text-primary-300 dark:hover:text-primary-200"
+      class="mt-3 flex w-full items-center justify-between gap-2 border-t border-gray-100 pt-3 text-sm font-medium text-gray-900 transition-colors hover:text-primary-600 focus-visible:text-primary-600 dark:border-dark-700 dark:text-white dark:hover:text-primary-500 dark:focus-visible:text-primary-500"
       data-testid="model-pricing-toggle"
       :aria-expanded="expanded"
       @click="expanded = !expanded"
@@ -460,6 +460,7 @@ function imagePricingRows(pricing: MarketplaceModelPricing): PricingRow[] {
     { key: '1k', label: '1K', price: pricing.image_price_1k },
     { key: '2k', label: '2K', price: pricing.image_price_2k },
     { key: '4k', label: '4K', price: pricing.image_price_4k },
+    { key: '8k', label: '8K', price: pricing.image_price_8k },
   ]
 
   return values.flatMap((item) => {
@@ -530,14 +531,9 @@ const fastRows = computed(() => fastTokenPricingRows(activeSource.value))
 // Only tiers with a price for the selected context receive a control.
 const availableServiceTiers = computed(() => {
   if (pricingKind(props.model.pricing) !== 'token') return []
-  const { flex, ultrafast } = activeSource.value
+  const { ultrafast } = activeSource.value
   return [
     { key: 'fast', label: t('marketplace.pricingFast'), rows: fastRows.value },
-    {
-      key: 'flex',
-      label: t('marketplace.pricingFlex'),
-      rows: flex ? tokenPricingRowsFromValues(flex) : [],
-    },
     {
       key: 'ultrafast',
       label: t('marketplace.pricingUltrafast'),

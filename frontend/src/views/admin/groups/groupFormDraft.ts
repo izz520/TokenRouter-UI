@@ -1,10 +1,18 @@
-import type {
-  AdminGroup,
-  CreateGroupRequest,
-  GroupAdvancedSchedulerOverrides,
-  GroupAvailabilityProbeConfig,
-  GroupSchedulerType,
-  UpdateGroupRequest,
+import {
+  ALL_CLAUDE_CODE_CLIENT_TYPES,
+  normalizeClaudeCodeClientTypes,
+  type AdminGroup,
+  type ClaudeCodeClientType,
+  type CreateGroupRequest,
+  type GroupAdvancedSchedulerOverrides,
+  type GroupAnthropicCacheBreakpointMode,
+  type GroupAnthropicCacheBreakpointPolicy,
+  type GroupAnthropicCacheTTLPolicy,
+  type GroupAnthropicContext1MPolicy,
+  type GroupAnthropicFastPolicy,
+  type GroupAvailabilityProbeConfig,
+  type GroupSchedulerType,
+  type UpdateGroupRequest,
 } from '@/api/groups.types'
 import type { ProtocolCatalog } from '@/api/admin/protocolCapabilities'
 import type { ProtocolID } from '@/api/protocols.types'
@@ -49,7 +57,6 @@ import {
 // normalized away when building create and update API requests.
 export interface GroupFormDraft extends GroupSettingsDraft {
   allow_image_generation: boolean // Legacy image-capability compatibility flag.
-  allow_batch_image_generation: boolean // Legacy batch-image compatibility flag.
   allow_live: boolean // Legacy Live-protocol compatibility flag.
 }
 
@@ -90,6 +97,76 @@ export function resetAvailabilityProbeFormState(
   form.availability_probe_user_agent = config?.user_agent ?? ''
 }
 
+// normalizeGroupAnthropicFastPolicy canonicalizes a group's Anthropic Fast Mode policy,
+// falling back to filter when input is missing or unrecognized.
+export function normalizeGroupAnthropicFastPolicy(
+  policy?: string | null,
+): GroupAnthropicFastPolicy {
+  const normalized = (policy ?? '').trim().toLowerCase()
+  if (
+    normalized === 'follow_request' ||
+    normalized === 'force_fast' ||
+    normalized === 'filter' ||
+    normalized === 'block'
+  ) {
+    return normalized
+  }
+  return 'filter'
+}
+
+// normalizeGroupAnthropicContext1MPolicy canonicalizes a group's Anthropic 1M context policy,
+// falling back to pass when input is missing or unrecognized.
+export function normalizeGroupAnthropicContext1MPolicy(
+  policy?: string | null,
+): GroupAnthropicContext1MPolicy {
+  const normalized = (policy ?? '').trim().toLowerCase()
+  if (normalized === 'pass' || normalized === 'filter' || normalized === 'block') {
+    return normalized
+  }
+  return 'pass'
+}
+
+// normalizeGroupAnthropicCacheBreakpointPolicy canonicalizes a group's Anthropic cache
+// breakpoint policy, falling back to passthrough when input is missing or unrecognized.
+export function normalizeGroupAnthropicCacheBreakpointPolicy(
+  policy?: string | null,
+): GroupAnthropicCacheBreakpointPolicy {
+  const normalized = (policy ?? '').trim().toLowerCase()
+  if (
+    normalized === 'passthrough' ||
+    normalized === 'converted_only' ||
+    normalized === 'inject_if_missing' ||
+    normalized === 'rewrite'
+  ) {
+    return normalized
+  }
+  return 'passthrough'
+}
+
+// normalizeGroupAnthropicCacheBreakpointMode canonicalizes a group's Anthropic cache
+// breakpoint placement mode, falling back to explicit when input is missing or unrecognized.
+export function normalizeGroupAnthropicCacheBreakpointMode(
+  mode?: string | null,
+): GroupAnthropicCacheBreakpointMode {
+  const normalized = (mode ?? '').trim().toLowerCase()
+  if (normalized === 'explicit' || normalized === 'top_level') {
+    return normalized
+  }
+  return 'explicit'
+}
+
+// normalizeGroupAnthropicCacheTTLPolicy canonicalizes a group's Anthropic cache TTL
+// override policy, falling back to follow_request when input is missing or unrecognized.
+export function normalizeGroupAnthropicCacheTTLPolicy(
+  policy?: string | null,
+): GroupAnthropicCacheTTLPolicy {
+  const normalized = (policy ?? '').trim().toLowerCase()
+  if (normalized === 'follow_request' || normalized === '5m' || normalized === '1h') {
+    return normalized
+  }
+  return 'follow_request'
+}
+
 // createGroupFormDraft returns a fresh plain draft object initialized with
 // creation defaults and no platform or legacy default-group fields.
 export function createGroupFormDraft(): GroupFormDraft {
@@ -109,8 +186,8 @@ export function createGroupFormDraft(): GroupFormDraft {
     status: 'active',
     routing_policy: defaultRoutingPolicy(),
     allow_image_generation: false,
-    allow_batch_image_generation: false,
     claude_code_only: false,
+    claude_code_allowed_clients: [...ALL_CLAUDE_CODE_CLIENT_TYPES],
     fallback_group_id: null,
     fallback_group_id_on_invalid_request: null,
     unavailable_fallback_group_id: null,
@@ -118,6 +195,11 @@ export function createGroupFormDraft(): GroupFormDraft {
     openai_fast_policy: 'follow_request',
     openai_fast_allowed_tiers: defaultGroupOpenAIFastAllowedTiers(),
     openai_fast_disallowed_action: 'downgrade',
+    anthropic_fast_policy: 'filter',
+    anthropic_context_1m_policy: 'pass',
+    anthropic_cache_breakpoint_policy: 'passthrough',
+    anthropic_cache_breakpoint_mode: 'explicit',
+    anthropic_cache_ttl_policy: 'follow_request',
     default_mapped_model: '',
     require_oauth_only: false,
     require_privacy_set: false,
@@ -183,10 +265,16 @@ export function hydrateGroupFormDraft(form: GroupFormDraft, group: AdminGroup) {
   form.routing_policy = cloneRoutingPolicy(group.routing_policy)
   form.allow_image_generation =
     group.allowed_protocols?.some((id) =>
-      ['openai_images_generations', 'openai_images_edits', 'image_batches'].includes(id),
+      ['openai_images_generations', 'openai_images_edits', 'gemini_generate_content'].includes(id),
     ) ?? false
-  form.allow_batch_image_generation = group.allowed_protocols?.includes('image_batches') ?? false
   form.claude_code_only = group.claude_code_only || false
+  const hydratedClaudeCodeClients = normalizeClaudeCodeClientTypes(
+    group.claude_code_allowed_clients,
+  )
+  form.claude_code_allowed_clients =
+    hydratedClaudeCodeClients.length > 0 || group.claude_code_only
+      ? hydratedClaudeCodeClients
+      : [...ALL_CLAUDE_CODE_CLIENT_TYPES]
   form.fallback_group_id = group.fallback_group_id
   form.fallback_group_id_on_invalid_request = group.fallback_group_id_on_invalid_request
   form.unavailable_fallback_group_id = group.unavailable_fallback_group_id
@@ -204,6 +292,19 @@ export function hydrateGroupFormDraft(form: GroupFormDraft, group: AdminGroup) {
   )
   form.openai_fast_disallowed_action = normalizeGroupOpenAIFastDisallowedAction(
     group.openai_fast_disallowed_action,
+  )
+  form.anthropic_fast_policy = normalizeGroupAnthropicFastPolicy(group.anthropic_fast_policy)
+  form.anthropic_context_1m_policy = normalizeGroupAnthropicContext1MPolicy(
+    group.anthropic_context_1m_policy,
+  )
+  form.anthropic_cache_breakpoint_policy = normalizeGroupAnthropicCacheBreakpointPolicy(
+    group.anthropic_cache_breakpoint_policy,
+  )
+  form.anthropic_cache_breakpoint_mode = normalizeGroupAnthropicCacheBreakpointMode(
+    group.anthropic_cache_breakpoint_mode,
+  )
+  form.anthropic_cache_ttl_policy = normalizeGroupAnthropicCacheTTLPolicy(
+    group.anthropic_cache_ttl_policy,
   )
   form.default_mapped_model = group.default_mapped_model ?? ''
   form.require_oauth_only = group.require_oauth_only ?? false
@@ -289,21 +390,48 @@ export function serializeRoutingRulesToApi(
   return hasValidRules ? result : null
 }
 
+// createsClientFallbackCycle reports whether routing from candidateId through
+// saved fallback_group_id references reaches currentGroupId or enters a loop.
+function createsClientFallbackCycle(
+  candidateId: number,
+  currentGroupId: number | null | undefined,
+  groupById: ReadonlyMap<number, AdminGroup>,
+): boolean {
+  const visited = new Set<number>()
+  let nextId: number | null | undefined = candidateId
+  while (nextId != null && nextId > 0) {
+    if (currentGroupId != null && nextId === currentGroupId) {
+      return true
+    }
+    if (visited.has(nextId)) {
+      return true
+    }
+    visited.add(nextId)
+    nextId = groupById.get(nextId)?.fallback_group_id
+  }
+  return false
+}
+
 // buildGroupFormGroupOptions builds copy-source and fallback selector options
-// for either creation or editing, excluding excludeGroupId when editing an
-// existing group so a group cannot reference itself.
+// for either creation or editing, excluding excludeGroupId and cyclic client
+// fallback chains when editing an existing group.
 export function buildGroupFormGroupOptions(
   allGroups: AdminGroup[],
   t: GroupTranslationFn,
   excludeGroupId?: number | null,
 ): Omit<GroupSettingsOptions, 'probeModels'> {
+  const groupById = new Map<number, AdminGroup>(allGroups.map((group) => [group.id, group]))
   const candidates =
     excludeGroupId == null ? allGroups : allGroups.filter((group) => group.id !== excludeGroupId)
 
   const clientFallback = [
     { value: null, label: t('admin.groups.claudeCode.noFallback') },
     ...candidates
-      .filter((group) => !group.claude_code_only && group.status === 'active')
+      .filter(
+        (group) =>
+          group.status === 'active' &&
+          !createsClientFallbackCycle(group.id, excludeGroupId, groupById),
+      )
       .map((group) => ({ value: group.id, label: group.name })),
   ]
   const unavailableFallback = [
@@ -407,6 +535,19 @@ function stripFlatProbeDraftFields(target: Record<string, unknown>) {
   delete target.availability_probe_user_agent
 }
 
+// resolveValidatedClaudeCodeAllowedClients normalizes selected official Claude Code
+// surfaces and enforces a non-empty allowlist whenever claude_code_only is enabled.
+function resolveValidatedClaudeCodeAllowedClients(
+  form: Pick<GroupFormDraft, 'claude_code_only' | 'claude_code_allowed_clients'>,
+  t: GroupTranslationFn,
+): ClaudeCodeClientType[] {
+  const normalized = normalizeClaudeCodeClientTypes(form.claude_code_allowed_clients)
+  if (form.claude_code_only && normalized.length === 0) {
+    throw new Error(t('admin.groups.claudeCode.clientsRequired'))
+  }
+  return normalized
+}
+
 // buildCreateGroupRequest serializes a validated group draft, routing rules,
 // and custom model-list state into a CreateGroupRequest payload.
 export function buildCreateGroupRequest(
@@ -417,13 +558,14 @@ export function buildCreateGroupRequest(
   t: GroupTranslationFn,
 ): CreateGroupRequest {
   const availabilityProbeConfig = buildAvailabilityProbeConfig(form, catalog, t)
+  const claudeCodeAllowedClients = resolveValidatedClaudeCodeAllowedClients(form, t)
   const fastPolicy = normalizeGroupOpenAIFastPolicy(form.openai_fast_policy)
   const requestData = {
     ...form,
     status: undefined,
     allow_image_generation: undefined,
-    allow_batch_image_generation: undefined,
     allow_live: undefined,
+    claude_code_allowed_clients: claudeCodeAllowedClients,
     allowed_protocols: effectiveGroupClientProtocols(form.allowed_protocols),
     protocol_fallbacks: sanitizeGroupProtocolFallbacks(form.protocol_fallbacks),
     responses_image_policy: form.responses_image_policy,
@@ -439,6 +581,19 @@ export function buildCreateGroupRequest(
     ),
     openai_fast_disallowed_action: normalizeGroupOpenAIFastDisallowedAction(
       form.openai_fast_disallowed_action,
+    ),
+    anthropic_fast_policy: normalizeGroupAnthropicFastPolicy(form.anthropic_fast_policy),
+    anthropic_context_1m_policy: normalizeGroupAnthropicContext1MPolicy(
+      form.anthropic_context_1m_policy,
+    ),
+    anthropic_cache_breakpoint_policy: normalizeGroupAnthropicCacheBreakpointPolicy(
+      form.anthropic_cache_breakpoint_policy,
+    ),
+    anthropic_cache_breakpoint_mode: normalizeGroupAnthropicCacheBreakpointMode(
+      form.anthropic_cache_breakpoint_mode,
+    ),
+    anthropic_cache_ttl_policy: normalizeGroupAnthropicCacheTTLPolicy(
+      form.anthropic_cache_ttl_policy,
     ),
     max_reasoning_effort_over_limit: normalizeReasoningEffortOverLimit(
       form.max_reasoning_effort_over_limit,
@@ -460,12 +615,13 @@ export function buildUpdateGroupRequest(
   t: GroupTranslationFn,
 ): UpdateGroupRequest {
   const availabilityProbeConfig = buildAvailabilityProbeConfig(form, catalog, t)
+  const claudeCodeAllowedClients = resolveValidatedClaudeCodeAllowedClients(form, t)
   const fastPolicy = normalizeGroupOpenAIFastPolicy(form.openai_fast_policy)
   const payload = {
     ...form,
     allow_image_generation: undefined,
-    allow_batch_image_generation: undefined,
     allow_live: undefined,
+    claude_code_allowed_clients: claudeCodeAllowedClients,
     allowed_protocols: effectiveGroupClientProtocols(form.allowed_protocols),
     protocol_fallbacks: sanitizeGroupProtocolFallbacks(form.protocol_fallbacks),
     responses_image_policy: form.responses_image_policy,
@@ -488,6 +644,19 @@ export function buildUpdateGroupRequest(
     ),
     openai_fast_disallowed_action: normalizeGroupOpenAIFastDisallowedAction(
       form.openai_fast_disallowed_action,
+    ),
+    anthropic_fast_policy: normalizeGroupAnthropicFastPolicy(form.anthropic_fast_policy),
+    anthropic_context_1m_policy: normalizeGroupAnthropicContext1MPolicy(
+      form.anthropic_context_1m_policy,
+    ),
+    anthropic_cache_breakpoint_policy: normalizeGroupAnthropicCacheBreakpointPolicy(
+      form.anthropic_cache_breakpoint_policy,
+    ),
+    anthropic_cache_breakpoint_mode: normalizeGroupAnthropicCacheBreakpointMode(
+      form.anthropic_cache_breakpoint_mode,
+    ),
+    anthropic_cache_ttl_policy: normalizeGroupAnthropicCacheTTLPolicy(
+      form.anthropic_cache_ttl_policy,
     ),
     max_reasoning_effort_over_limit: normalizeReasoningEffortOverLimit(
       form.max_reasoning_effort_over_limit,

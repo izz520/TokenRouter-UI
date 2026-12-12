@@ -6,7 +6,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	apikeyhttp "github.com/TokenFlux/TokenRouter/internal/apikey/httpapi"
-	batchhttp "github.com/TokenFlux/TokenRouter/internal/batchimage/httpapi"
 	billinghttp "github.com/TokenFlux/TokenRouter/internal/billing/httpapi"
 	creativehttp "github.com/TokenFlux/TokenRouter/internal/creative/httpapi"
 	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
@@ -101,15 +100,14 @@ func provideAuthRouteMount(eModelMarketplace *routinghttp.MarketplaceHandler,
 		public.Use(security.Panel.PublicIP())
 		sitehttp.RegisterPublicSettingsRoutes(public, ePublicSettings)
 		notificationhttp.RegisterUnsubscribeRoute(public, eNotification)
-		routinghttp.RegisterPublicMarketplaceRoutes(v1, eModelMarketplace)
+		routinghttp.RegisterPublicMarketplaceRoutes(v1, eModelMarketplace, security.Panel.PublicIP())
 		identityhttp.RegisterSessionRoutes(v1, eAuth, guards)
 	}
 }
 
 // provideGatewayRouteMount returns gateway registration with the assembled
 // protocol handlers and middleware. Responses WS and public usage method
-// callbacks are captured, and batch-image routes are added through the gateway
-// registrar callback.
+// callbacks are captured for direct dispatch on the Gin engine.
 func provideGatewayRouteMount(eCountTokensHTTP *gatewayhttp.CountTokensHandler,
 	eGeminiNativeHTTP *gatewayhttp.GeminiNativeHandler,
 	eOpenAITextHTTP *gatewayhttp.OpenAITextHandler,
@@ -122,11 +120,10 @@ func provideGatewayRouteMount(eCountTokensHTTP *gatewayhttp.CountTokensHandler,
 	eLiveHTTP *gatewayhttp.LiveHandler,
 	eSearchHTTP *gatewayhttp.SearchHandler,
 	ePublicUsage *usagehttp.PublicUsageHandler,
-	batch *batchhttp.BatchImageHandler,
 	options gatewayhttp.RouteMiddleware,
 ) gatewayRouteMount {
 	return func(r *gin.Engine) {
-		gatewayhttp.RegisterGatewayRoutes(r, gatewayhttp.RouteEndpoints{CountTokens: eCountTokensHTTP, GeminiNative: eGeminiNativeHTTP, OpenAIText: eOpenAITextHTTP, OpenAITokens: eOpenAITokensHTTP, ResponsesWS: eResponsesWSHTTP.ResponsesWebSocket, Models: eModelsHTTP, Messages: eMessagesHTTP, Media: eMediaHTTP, Auxiliary: eAuxiliaryHTTP, Live: eLiveHTTP, Search: eSearchHTTP, PublicUsage: ePublicUsage.Usage}, options, func(group *gin.RouterGroup) { batchhttp.RegisterGatewayRoutes(group, batch) })
+		gatewayhttp.RegisterGatewayRoutes(r, gatewayhttp.RouteEndpoints{CountTokens: eCountTokensHTTP, GeminiNative: eGeminiNativeHTTP, OpenAIText: eOpenAITextHTTP, OpenAITokens: eOpenAITokensHTTP, ResponsesWS: eResponsesWSHTTP.ResponsesWebSocket, Models: eModelsHTTP, Messages: eMessagesHTTP, Media: eMediaHTTP, Auxiliary: eAuxiliaryHTTP, Live: eLiveHTTP, Search: eSearchHTTP, PublicUsage: ePublicUsage.Usage}, options)
 	}
 }
 

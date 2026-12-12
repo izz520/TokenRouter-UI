@@ -190,9 +190,9 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 			return
 		}
 		outcome := p.Forward()
-		// Preparation can return a pricing rejection after writing its local client
-		// error. Stop here before retry, provider-success feedback or completion capture.
-		if outcome.Stop || errors.Is(outcome.Err, admission.ErrModelPricingRejected) {
+		// Preparation can return a pricing or cost-guard rejection after writing its
+		// local client error. Stop here before retry, provider-success feedback or completion capture.
+		if outcome.Stop || errors.Is(outcome.Err, admission.ErrModelPricingRejected) || admission.IsChatCostRejected(outcome.Err) {
 			return
 		}
 		if outcome.Err != nil {
@@ -246,15 +246,6 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 					// upstream cause instead of initial no-provider diagnosis.
 					last = failure
 					if failure.Policy.RetryableOnSameProvider && failover.SameProviderRetryAllowed(failure.Policy, sameProvider[selected.Provider.ID], retryLimit) {
-						if observer, ok := p.(interface {
-							// PrepareRetry observes classified recovery before waiting or switching,
-							// with true selecting same-provider recovery. OpenAI adapters use this
-							// opportunity to carry forced-cache billing and derived request context
-							// into their next attempt.
-							PrepareRetry(*AttemptFailure, bool)
-						}); ok {
-							observer.PrepareRetry(failure, true)
-						}
 						sameProvider[selected.Provider.ID]++
 						delay := failover.SameProviderRetryDelayFor(failure.Policy, sameProvider[selected.Provider.ID])
 						p.RetryWait(failure, retryLimit, sameProvider[selected.Provider.ID], delay)
@@ -264,15 +255,6 @@ func RunResponses(options ResponseOptions, p ResponsePorts) {
 							return
 						}
 						continue
-					}
-					if observer, ok := p.(interface {
-						// PrepareRetry observes classified recovery before waiting or switching,
-						// with true selecting same-provider recovery. OpenAI adapters use this
-						// opportunity to carry forced-cache billing and derived request context
-						// into their next attempt.
-						PrepareRetry(*AttemptFailure, bool)
-					}); ok {
-						observer.PrepareRetry(failure, false)
 					}
 					p.Switched()
 					excluded[selected.Provider.ID] = struct{}{}

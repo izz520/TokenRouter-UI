@@ -46,12 +46,12 @@ const (
 	FieldDisplayBrand = "display_brand"
 	// FieldAllowImageGeneration holds the string denoting the allow_image_generation field in the database.
 	FieldAllowImageGeneration = "allow_image_generation"
-	// FieldAllowBatchImageGeneration holds the string denoting the allow_batch_image_generation field in the database.
-	FieldAllowBatchImageGeneration = "allow_batch_image_generation"
 	// FieldRoutingPolicy holds the string denoting the routing_policy field in the database.
 	FieldRoutingPolicy = "routing_policy"
 	// FieldClaudeCodeOnly holds the string denoting the claude_code_only field in the database.
 	FieldClaudeCodeOnly = "claude_code_only"
+	// FieldClaudeCodeAllowedClients holds the string denoting the claude_code_allowed_clients field in the database.
+	FieldClaudeCodeAllowedClients = "claude_code_allowed_clients"
 	// FieldFallbackGroupID holds the string denoting the fallback_group_id field in the database.
 	FieldFallbackGroupID = "fallback_group_id"
 	// FieldFallbackGroupIDOnInvalidRequest holds the string denoting the fallback_group_id_on_invalid_request field in the database.
@@ -84,6 +84,16 @@ const (
 	FieldOpenaiFastAllowedTiers = "openai_fast_allowed_tiers"
 	// FieldOpenaiFastDisallowedAction holds the string denoting the openai_fast_disallowed_action field in the database.
 	FieldOpenaiFastDisallowedAction = "openai_fast_disallowed_action"
+	// FieldAnthropicFastPolicy holds the string denoting the anthropic_fast_policy field in the database.
+	FieldAnthropicFastPolicy = "anthropic_fast_policy"
+	// FieldAnthropicContext1mPolicy holds the string denoting the anthropic_context_1m_policy field in the database.
+	FieldAnthropicContext1mPolicy = "anthropic_context_1m_policy"
+	// FieldAnthropicCacheBreakpointPolicy holds the string denoting the anthropic_cache_breakpoint_policy field in the database.
+	FieldAnthropicCacheBreakpointPolicy = "anthropic_cache_breakpoint_policy"
+	// FieldAnthropicCacheBreakpointMode holds the string denoting the anthropic_cache_breakpoint_mode field in the database.
+	FieldAnthropicCacheBreakpointMode = "anthropic_cache_breakpoint_mode"
+	// FieldAnthropicCacheTTLPolicy holds the string denoting the anthropic_cache_ttl_policy field in the database.
+	FieldAnthropicCacheTTLPolicy = "anthropic_cache_ttl_policy"
 	// FieldForceOpenaiFast holds the string denoting the force_openai_fast field in the database.
 	FieldForceOpenaiFast = "force_openai_fast"
 	// FieldRequireOauthOnly holds the string denoting the require_oauth_only field in the database.
@@ -202,9 +212,9 @@ var Columns = []string{
 	FieldAdvancedSchedulerOverrides,
 	FieldDisplayBrand,
 	FieldAllowImageGeneration,
-	FieldAllowBatchImageGeneration,
 	FieldRoutingPolicy,
 	FieldClaudeCodeOnly,
+	FieldClaudeCodeAllowedClients,
 	FieldFallbackGroupID,
 	FieldFallbackGroupIDOnInvalidRequest,
 	FieldUnavailableFallbackGroupID,
@@ -221,6 +231,11 @@ var Columns = []string{
 	FieldOpenaiFastPolicy,
 	FieldOpenaiFastAllowedTiers,
 	FieldOpenaiFastDisallowedAction,
+	FieldAnthropicFastPolicy,
+	FieldAnthropicContext1mPolicy,
+	FieldAnthropicCacheBreakpointPolicy,
+	FieldAnthropicCacheBreakpointMode,
+	FieldAnthropicCacheTTLPolicy,
 	FieldForceOpenaiFast,
 	FieldRequireOauthOnly,
 	FieldRequirePrivacySet,
@@ -294,10 +309,10 @@ var (
 	DisplayBrandValidator func(string) error
 	// DefaultAllowImageGeneration holds the default value on creation for the "allow_image_generation" field.
 	DefaultAllowImageGeneration bool
-	// DefaultAllowBatchImageGeneration holds the default value on creation for the "allow_batch_image_generation" field.
-	DefaultAllowBatchImageGeneration bool
 	// DefaultClaudeCodeOnly holds the default value on creation for the "claude_code_only" field.
 	DefaultClaudeCodeOnly bool
+	// DefaultClaudeCodeAllowedClients holds the default value on creation for the "claude_code_allowed_clients" field.
+	DefaultClaudeCodeAllowedClients []protocol.ClaudeCodeClientType
 	// DefaultModelRoutingEnabled holds the default value on creation for the "model_routing_enabled" field.
 	DefaultModelRoutingEnabled bool
 	// DefaultMcpXMLInject holds the default value on creation for the "mcp_xml_inject" field.
@@ -324,6 +339,26 @@ var (
 	DefaultOpenaiFastDisallowedAction string
 	// OpenaiFastDisallowedActionValidator is a validator for the "openai_fast_disallowed_action" field. It is called by the builders before save.
 	OpenaiFastDisallowedActionValidator func(string) error
+	// DefaultAnthropicFastPolicy holds the default value on creation for the "anthropic_fast_policy" field.
+	DefaultAnthropicFastPolicy string
+	// AnthropicFastPolicyValidator is a validator for the "anthropic_fast_policy" field. It is called by the builders before save.
+	AnthropicFastPolicyValidator func(string) error
+	// DefaultAnthropicContext1mPolicy holds the default value on creation for the "anthropic_context_1m_policy" field.
+	DefaultAnthropicContext1mPolicy string
+	// AnthropicContext1mPolicyValidator is a validator for the "anthropic_context_1m_policy" field. It is called by the builders before save.
+	AnthropicContext1mPolicyValidator func(string) error
+	// DefaultAnthropicCacheBreakpointPolicy holds the default value on creation for the "anthropic_cache_breakpoint_policy" field.
+	DefaultAnthropicCacheBreakpointPolicy string
+	// AnthropicCacheBreakpointPolicyValidator is a validator for the "anthropic_cache_breakpoint_policy" field. It is called by the builders before save.
+	AnthropicCacheBreakpointPolicyValidator func(string) error
+	// DefaultAnthropicCacheBreakpointMode holds the default value on creation for the "anthropic_cache_breakpoint_mode" field.
+	DefaultAnthropicCacheBreakpointMode string
+	// AnthropicCacheBreakpointModeValidator is a validator for the "anthropic_cache_breakpoint_mode" field. It is called by the builders before save.
+	AnthropicCacheBreakpointModeValidator func(string) error
+	// DefaultAnthropicCacheTTLPolicy holds the default value on creation for the "anthropic_cache_ttl_policy" field.
+	DefaultAnthropicCacheTTLPolicy string
+	// AnthropicCacheTTLPolicyValidator is a validator for the "anthropic_cache_ttl_policy" field. It is called by the builders before save.
+	AnthropicCacheTTLPolicyValidator func(string) error
 	// DefaultForceOpenaiFast holds the default value on creation for the "force_openai_fast" field.
 	DefaultForceOpenaiFast bool
 	// DefaultRequireOauthOnly holds the default value on creation for the "require_oauth_only" field.
@@ -422,11 +457,6 @@ func ByAllowImageGeneration(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAllowImageGeneration, opts...).ToFunc()
 }
 
-// ByAllowBatchImageGeneration orders the results by the allow_batch_image_generation field.
-func ByAllowBatchImageGeneration(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldAllowBatchImageGeneration, opts...).ToFunc()
-}
-
 // ByClaudeCodeOnly orders the results by the claude_code_only field.
 func ByClaudeCodeOnly(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldClaudeCodeOnly, opts...).ToFunc()
@@ -485,6 +515,31 @@ func ByOpenaiFastPolicy(opts ...sql.OrderTermOption) OrderOption {
 // ByOpenaiFastDisallowedAction orders the results by the openai_fast_disallowed_action field.
 func ByOpenaiFastDisallowedAction(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOpenaiFastDisallowedAction, opts...).ToFunc()
+}
+
+// ByAnthropicFastPolicy orders the results by the anthropic_fast_policy field.
+func ByAnthropicFastPolicy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAnthropicFastPolicy, opts...).ToFunc()
+}
+
+// ByAnthropicContext1mPolicy orders the results by the anthropic_context_1m_policy field.
+func ByAnthropicContext1mPolicy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAnthropicContext1mPolicy, opts...).ToFunc()
+}
+
+// ByAnthropicCacheBreakpointPolicy orders the results by the anthropic_cache_breakpoint_policy field.
+func ByAnthropicCacheBreakpointPolicy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAnthropicCacheBreakpointPolicy, opts...).ToFunc()
+}
+
+// ByAnthropicCacheBreakpointMode orders the results by the anthropic_cache_breakpoint_mode field.
+func ByAnthropicCacheBreakpointMode(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAnthropicCacheBreakpointMode, opts...).ToFunc()
+}
+
+// ByAnthropicCacheTTLPolicy orders the results by the anthropic_cache_ttl_policy field.
+func ByAnthropicCacheTTLPolicy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAnthropicCacheTTLPolicy, opts...).ToFunc()
 }
 
 // ByForceOpenaiFast orders the results by the force_openai_fast field.

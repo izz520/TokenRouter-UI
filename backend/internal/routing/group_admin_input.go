@@ -45,16 +45,17 @@ type CreateGroupInput struct {
 	IsExclusive             bool    // exclusive group access flag
 	SessionIsolationEnabled bool    // cross-group session isolation flag
 
-	// AllowImageGeneration and AllowBatchImageGeneration are compatibility inputs
-	// used when the full protocol set is omitted or LegacyProtocolInput is true.
-	// Batch is initially disabled when image generation is false.
-	AllowImageGeneration      bool // legacy image admission input
-	AllowBatchImageGeneration bool // legacy batch image admission input
+	// AllowImageGeneration is a compatibility input used when the full protocol
+	// set is omitted or LegacyProtocolInput is true.
+	AllowImageGeneration bool // legacy image admission input
 
 	ClaudeCodeOnly bool // Claude Code client restriction
+	// ClaudeCodeAllowedClients lists the official Claude Code surfaces permitted
+	// when ClaudeCodeOnly is true. Nil defaults to all five surfaces during
+	// creation, while an explicit empty slice is rejected when restriction is enabled.
+	ClaudeCodeAllowedClients []protocol.ClaudeCodeClientType // permitted Claude Code client surfaces
 	// FallbackGroupID selects the client-restriction target when present. Creation
-	// checks its reachable chain and requires the immediate target to accept other
-	// clients.
+	// checks that every reachable target exists and contains no fallback cycles.
 	FallbackGroupID *int64 // client-restriction fallback group ID
 	// FallbackGroupIDOnInvalidRequest selects an existing target with no
 	// invalid-request fallback of its own. Nonpositive supplied IDs clear this
@@ -122,6 +123,16 @@ type CreateGroupInput struct {
 	// request selects a disallowed accelerated tier. Blank input selects
 	// downgrade.
 	OpenAIFastDisallowedAction string // disallowed accelerated tier action
+	// AnthropicFastPolicy, AnthropicContext1MPolicy, and the Anthropic cache
+	// fields configure group-level Anthropic feature and prompt-cache handling.
+	// Blank inputs default to filter for Fast Mode, pass for 1M Context,
+	// passthrough for cache breakpoints, explicit for breakpoint mode, and
+	// follow_request for cache TTL.
+	AnthropicFastPolicy            string // group Anthropic Fast Mode policy
+	AnthropicContext1MPolicy       string // group Anthropic 1M Context policy
+	AnthropicCacheBreakpointPolicy string // group Anthropic cache breakpoint policy
+	AnthropicCacheBreakpointMode   string // group Anthropic cache breakpoint mode
+	AnthropicCacheTTLPolicy        string // group Anthropic cache TTL policy
 
 	DefaultMappedModel string // stored default mapped model
 	// RequireOAuthOnly removes API-key records from provider IDs copied during
@@ -207,16 +218,19 @@ type UpdateGroupInput struct {
 	// consumers.
 	Status string // saved group activity status
 
-	// AllowImageGeneration and AllowBatchImageGeneration retain omitted values.
-	// Supplied compatibility flags patch protocol admission when the complete
-	// selection is absent or LegacyProtocolInput is true; the saved booleans are
-	// then derived from the final set.
-	AllowImageGeneration      *bool // legacy image admission input
-	AllowBatchImageGeneration *bool // legacy batch image admission input
+	// AllowImageGeneration retains the stored compatibility value when nil. A
+	// supplied flag patches protocol admission when the complete selection is
+	// absent or LegacyProtocolInput is true; the saved boolean is then derived
+	// from the final set.
+	AllowImageGeneration *bool // legacy image admission input
 
 	// ClaudeCodeOnly retains the current client restriction when nil. A supplied
 	// boolean replaces the stored value used by client-group resolution.
 	ClaudeCodeOnly *bool // Claude Code client restriction
+	// ClaudeCodeAllowedClients retains the saved surface allowlist when nil. A
+	// supplied slice is normalized and must remain nonempty whenever the resulting
+	// group has ClaudeCodeOnly enabled.
+	ClaudeCodeAllowedClients *[]protocol.ClaudeCodeClientType // permitted Claude Code client surfaces
 	// FallbackGroupID retains the client-restriction target when nil. Positive
 	// supplied IDs are validated, and nonpositive supplied IDs clear the target.
 	FallbackGroupID *int64 // client-restriction fallback group ID
@@ -283,6 +297,15 @@ type UpdateGroupInput struct {
 	// OpenAIFastDisallowedAction retains the saved action when nil. A supplied
 	// blank string resets the action to downgrade.
 	OpenAIFastDisallowedAction *string // disallowed accelerated tier action
+	// AnthropicFastPolicy, AnthropicContext1MPolicy, and the Anthropic cache
+	// fields retain stored policies when nil. Supplied blank strings reset Fast
+	// Mode to filter, 1M Context to pass, cache breakpoints to passthrough,
+	// breakpoint mode to explicit, and cache TTL to follow_request.
+	AnthropicFastPolicy            *string // group Anthropic Fast Mode policy
+	AnthropicContext1MPolicy       *string // group Anthropic 1M Context policy
+	AnthropicCacheBreakpointPolicy *string // group Anthropic cache breakpoint policy
+	AnthropicCacheBreakpointMode   *string // group Anthropic cache breakpoint mode
+	AnthropicCacheTTLPolicy        *string // group Anthropic cache TTL policy
 
 	// DefaultMappedModel retains the saved default name when nil. A supplied empty
 	// string clears it independently of protocol admission normalization.

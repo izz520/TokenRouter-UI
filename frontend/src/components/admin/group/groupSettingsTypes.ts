@@ -1,6 +1,12 @@
 import type { LocalizedUpdate } from '@/i18n/content'
 import type {
+  ClaudeCodeClientType,
   GroupAdvancedSchedulerOverrides,
+  GroupAnthropicCacheBreakpointMode,
+  GroupAnthropicCacheBreakpointPolicy,
+  GroupAnthropicCacheTTLPolicy,
+  GroupAnthropicContext1MPolicy,
+  GroupAnthropicFastPolicy,
   GroupOpenAIFastDisallowedAction,
   GroupOpenAIFastTier,
   GroupRoutingPolicy,
@@ -59,14 +65,26 @@ export interface GroupSettingsDraft {
   protocol_fallbacks: Partial<Record<ProtocolID, ProtocolID[]>>
   responses_image_policy: CodexImageToolMode // Responses image policy
   claude_code_only: boolean // Claude Code restriction
+  // claude_code_allowed_clients selects the permitted official Claude Code launch surfaces when
+  // claude_code_only is enabled; new and unrestricted drafts pre-select all five surfaces.
+  claude_code_allowed_clients: ClaudeCodeClientType[] // permitted Claude Code client surfaces
   // fallback_group_id selects the client-restriction replacement group. Null clears selection
   // and update submission encodes the absent reference as zero.
   fallback_group_id: number | null
   openai_fast_policy: string // group Fast policy
   // openai_fast_allowed_tiers and openai_fast_disallowed_action restrict Fast and Ultra Fast on
-  // OpenAI routes without affecting Flex; forced policies keep their required tier present.
+  // OpenAI routes; forced policies keep their required tier present.
   openai_fast_allowed_tiers: GroupOpenAIFastTier[] // permitted OpenAI accelerated tiers
   openai_fast_disallowed_action: GroupOpenAIFastDisallowedAction // disallowed accelerated tier action
+  anthropic_fast_policy: GroupAnthropicFastPolicy // group Anthropic Fast Mode policy
+  anthropic_context_1m_policy: GroupAnthropicContext1MPolicy // group Anthropic 1M context policy
+  // anthropic_cache_breakpoint_policy, anthropic_cache_breakpoint_mode, and
+  // anthropic_cache_ttl_policy configure group-scoped Claude prompt caching. Breakpoint mode
+  // applies when breakpoint policy is not passthrough, and explicit 5m or 1h TTL values take
+  // precedence over per-key forced 1h caching.
+  anthropic_cache_breakpoint_policy: GroupAnthropicCacheBreakpointPolicy // cache breakpoint insertion policy
+  anthropic_cache_breakpoint_mode: GroupAnthropicCacheBreakpointMode // cache breakpoint placement mode
+  anthropic_cache_ttl_policy: GroupAnthropicCacheTTLPolicy // cache lifetime override policy
   default_mapped_model: string // preserved default mapped model identifier
   rpm_limit: number // per-user group RPM limit; zero means unlimited
   // max_reasoning_effort and max_reasoning_effort_over_limit configure the ceiling and its

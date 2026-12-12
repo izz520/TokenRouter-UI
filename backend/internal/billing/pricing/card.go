@@ -93,11 +93,11 @@ type ModelPricingEntry struct {
 	// its value into resolved metadata.
 	// preferred configured Fast scaling factor
 	FastMultiplier *float64 `json:"fast_multiplier,omitempty"`
-	// FlexMultiplier overrides flex scaling when supplied. Nil inherits base
-	// metadata; configuration validation requires a finite positive factor for
+	// UltrafastMultiplier overrides ultrafast scaling when supplied. Nil inherits
+	// base metadata; configuration validation requires a finite positive factor for
 	// token-mode cards.
-	// configured Flex scaling factor
-	FlexMultiplier *float64 `json:"flex_multiplier,omitempty"`
+	// configured Ultrafast scaling factor
+	UltrafastMultiplier *float64 `json:"ultrafast_multiplier,omitempty"`
 	// MaxReasoningEffortMultiplier overrides the final max-effort factor when
 	// supplied. Nil retains base metadata; configuration validation requires a
 	// finite positive token-mode factor.
@@ -114,10 +114,8 @@ type ModelPricingEntry struct {
 	CacheWrite12hPrice *float64 `json:"cache_write_12h_price"` // USD per twelve-hour write token
 	// USD per cache-read token
 	CacheReadPrice *float64 `json:"cache_read_price"`
-	// ImageInputPrice supplies the image-input subset rate. During token-card
-	// application, omitted or zero uses the selected text input amount for that
-	// tier.
-	// USD per image-input token
+	// ImageInputPrice sets the USD rate per uncached image input token.
+	// Nil uses the selected text input rate. Zero makes this subset free.
 	ImageInputPrice *float64 `json:"image_input_price"`
 	// ImageOutputPrice supplies a separately recorded image-output rate. During
 	// token-card application, omitted or zero becomes free instead of inheriting
@@ -315,7 +313,7 @@ func (p *ModelPricingEntry) HasEffectivePricing() bool {
 			p.ImageInputPrice != nil ||
 			p.ImageOutputPrice != nil ||
 			p.FastMultiplier != nil ||
-			p.FlexMultiplier != nil ||
+			p.UltrafastMultiplier != nil ||
 			p.MaxReasoningEffortMultiplier != nil ||
 			(p.TimePricing != nil && len(p.TimePricing.Periods) > 0) {
 			return true
@@ -346,7 +344,7 @@ func (p ModelPricingEntry) Clone() ModelPricingEntry {
 	cp := p
 	// Independent amount and multiplier pointers let callers alter the cloned card
 	// while the cached source remains readable.
-	ClonePricingAmounts(&cp.PriceMultiplier, &cp.FastModeMultiplier, &cp.FastMultiplier, &cp.FlexMultiplier,
+	ClonePricingAmounts(&cp.PriceMultiplier, &cp.FastModeMultiplier, &cp.FastMultiplier, &cp.UltrafastMultiplier,
 		&cp.MaxReasoningEffortMultiplier, &cp.InputPrice, &cp.OutputPrice, &cp.CacheWritePrice, &cp.CacheWrite5mPrice,
 		&cp.CacheWrite1hPrice, &cp.CacheWrite30mPrice, &cp.CacheWrite12hPrice, &cp.CacheReadPrice, &cp.ImageInputPrice, &cp.ImageOutputPrice, &cp.PerRequestPrice)
 	if p.Models != nil {

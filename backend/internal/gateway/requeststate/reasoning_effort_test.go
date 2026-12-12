@@ -291,6 +291,8 @@ func TestValidateOpenAIReasoningEffort(t *testing.T) {
 		{name: "拒绝 Responses ultra", body: []byte(`{"reasoning":{"effort":"ultra"}}`), model: "gpt-5.6-sol", wantErr: true},
 		{name: "拒绝 Chat Completions ultra", body: []byte(`{"reasoning_effort":"ULTRA"}`), model: "gpt-5.6-terra", wantErr: true},
 		{name: "拒绝 Anthropic ultra", body: []byte(`{"output_config":{"effort":" ultra "}}`), model: "gpt-5.6-luna", wantErr: true},
+		{name: "拒绝 Gemini camelCase thinkingLevel ultra", body: []byte(`{"generationConfig":{"thinkingConfig":{"thinkingLevel":"ULTRA"}}}`), model: "gemini-2.5-pro", wantErr: true},
+		{name: "拒绝 Gemini snake_case thinking_level ultra", body: []byte(`{"generation_config":{"thinking_config":{"thinking_level":" ultra "}}}`), model: "gemini-2.5-pro", wantErr: true},
 		{name: "保留请求模型 ultra 后缀", body: []byte(`{"input":"hi"}`), model: "openai/gpt-5.6-sol-ultra", wantErr: false},
 		{name: "保留请求体模型 ultra 后缀", body: []byte(`{"model":"gpt-5.6-terra_ultra"}`), wantErr: false},
 		{name: "保留 WS 会话模型 ultra 后缀", body: []byte(`{"type":"session.update","session":{"model":"gpt-5.6-luna-ultra"}}`), wantErr: false},
@@ -418,7 +420,7 @@ func TestCanonicalRequestedReasoningEffortFromReqBodyPreservesNone(t *testing.T)
 // supported labels, and return nil for unsupported input types.
 func TestExtractOpenAIServiceTier(t *testing.T) {
 	require.Equal(t, "priority", *ExtractOpenAIServiceTier(map[string]any{"service_tier": "fast"}))
-	require.Equal(t, "flex", *ExtractOpenAIServiceTier(map[string]any{"service_tier": "flex"}))
+	require.Nil(t, ExtractOpenAIServiceTier(map[string]any{"service_tier": "flex"}))
 	require.Equal(t, "auto", *ExtractOpenAIServiceTier(map[string]any{"service_tier": "auto"}))
 	require.Equal(t, "default", *ExtractOpenAIServiceTier(map[string]any{"service_tier": "default"}))
 	require.Equal(t, "scale", *ExtractOpenAIServiceTier(map[string]any{"service_tier": "scale"}))
@@ -432,7 +434,7 @@ func TestExtractOpenAIServiceTier(t *testing.T) {
 // labels, and return nil when no usable body evidence exists.
 func TestExtractOpenAIServiceTierFromBody(t *testing.T) {
 	require.Equal(t, "priority", *ExtractOpenAIServiceTierFromBody([]byte(`{"service_tier":"fast"}`)))
-	require.Equal(t, "flex", *ExtractOpenAIServiceTierFromBody([]byte(`{"service_tier":"flex"}`)))
+	require.Nil(t, ExtractOpenAIServiceTierFromBody([]byte(`{"service_tier":"flex"}`)))
 	require.Equal(t, "auto", *ExtractOpenAIServiceTierFromBody([]byte(`{"service_tier":"auto"}`)))
 	require.Equal(t, "default", *ExtractOpenAIServiceTierFromBody([]byte(`{"service_tier":"default"}`)))
 	require.Equal(t, "scale", *ExtractOpenAIServiceTierFromBody([]byte(`{"service_tier":"scale"}`)))

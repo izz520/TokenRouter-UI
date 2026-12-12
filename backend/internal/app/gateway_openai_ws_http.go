@@ -41,6 +41,7 @@ func provideResponsesWSHTTP(
 	choices *selection.Compatible, planner *gatewayprovider.RoutePlanner,
 	subscriptions *billing.SubscriptionService,
 	prices *billing.PriceResolver,
+	costGuard *admission.ChatCostGuard,
 ) *wshttp.ResponsesWSHandler {
 	options := responsesWSOptions(cfg)
 	if source != nil {
@@ -48,6 +49,7 @@ func provideResponsesWSHTTP(
 	}
 	b := responsesWSBindings(source, credentials, funding, keys, common, prompt, blocks, choices, planner, subscriptions)
 	b.Pricing = &admission.ModelPricing{Resolver: prices}
+	b.CostGuard = costGuard
 	result := wshttp.New(options, b)
 	result.BindRequestActivity(activity.Enter)
 	return result
@@ -74,8 +76,9 @@ func responsesWSOptions(cfg *config.Config) wshttp.ResponsesWSOptions {
 
 // responsesWSBindings combines online execution, common attempt support, and
 // reauthorization reads. common.Support is required; when source exists,
-// credential and selection callbacks are bound, and sticky TTL prefers
-// source.Runtime's snapshot over the selection default.
+// credential and selection callbacks are bound, ResponseOwner returns untyped
+// nil when source.State is absent, and sticky TTL prefers source.Runtime's
+// snapshot over the selection default.
 func responsesWSBindings(source *wshttp.OpenAIWebSocketExecutor, credentials *gatewayhttp.RequestCredentialExecutor, funding *admission.FundingAdmission, keys *apikey.APIKeyService, common openaiattempt.Bindings, prompt *promptpolicy.Service, blocks *session.CyberBlocks, choices *selection.Compatible, planner *gatewayprovider.RoutePlanner, subscriptions admission.SubscriptionReader) wshttp.Bindings {
 	b := wshttp.Bindings{
 		Common:        common,
@@ -102,6 +105,9 @@ func responsesWSBindings(source *wshttp.OpenAIWebSocketExecutor, credentials *ga
 		}
 		b.Isolate = source.EnsureSessionIsolation
 		b.ResponseOwner = func() session.HTTPResponseOwnerReader {
+			if source.State == nil {
+				return nil
+			}
 			return source.State
 		}
 		b.BindSticky = func(ctx context.Context, groupID *int64, hash string, id int64) error {

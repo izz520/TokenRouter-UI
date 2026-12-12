@@ -107,18 +107,12 @@ func (Group) Fields() []ent.Field {
 			Default("").
 			Comment("Brand displayed in the model marketplace"),
 
-		// allow_image_generation and allow_batch_image_generation are persisted
-		// compatibility mirrors. NormalizeGroupProtocolPolicy derives them from
-		// allowed_protocols so existing task and pricing consumers observe the
-		// configured image and batch entry points.
-		// Derived image-entry permission.
+		// allow_image_generation is a persisted compatibility mirror derived by
+		// NormalizeGroupProtocolPolicy from allowed_protocols so existing task and
+		// pricing consumers observe the configured image entry points.
 		field.Bool("allow_image_generation").
 			Default(false).
 			Comment("Allows image generation in this group"),
-		// Derived batch-entry permission.
-		field.Bool("allow_batch_image_generation").
-			Default(false).
-			Comment("Allows batch image generation in this group"),
 
 		// routing_policy stores group model mappings, allowlists, and feature
 		// settings as JSON. Runtime interpretation uses the group policy rules;
@@ -126,14 +120,19 @@ func (Group) Fields() []ent.Field {
 		// request-permission and mapping choices.
 		field.JSON("routing_policy", json.RawMessage{}).Optional().Comment("Model and feature policy for this group"),
 
-		// claude_code_only and fallback_group_id govern restricted-client access.
-		// ResolveClientGroup follows the configured fallback for a rejected client,
-		// and the entry point rechecks the target group permissions and funding
-		// before executing the request.
+		// claude_code_only, claude_code_allowed_clients, and fallback_group_id
+		// govern restricted-client access. ResolveClientGroup follows the configured
+		// fallback for a rejected client, and the entry point rechecks the target
+		// group permissions and funding before executing the request.
 		// Claude Code client restriction.
 		field.Bool("claude_code_only").
 			Default(false).
 			Comment("Restricts access to Claude Code clients"),
+		// Permitted official Claude Code client surfaces when restriction is active.
+		field.JSON("claude_code_allowed_clients", []protocol.ClaudeCodeClientType{}).
+			Default(protocol.AllClaudeCodeClientTypes()).
+			SchemaType(map[string]string{dialect.Postgres: "jsonb"}).
+			Comment("Allowed official Claude Code client surfaces when claude_code_only is enabled"),
 		// fallback_group_id stores the restricted-client target as a scalar ID.
 		// This schema defines no Ent fallback edge, and several source groups
 		// can reference the same target.
@@ -231,7 +230,7 @@ func (Group) Fields() []ent.Field {
 			Default("follow_request").
 			Comment("Group acceleration policy: follow_request/force_priority/force_ultrafast/force_off"),
 		// openai_fast_allowed_tiers and openai_fast_disallowed_action restrict
-		// priority and ultrafast tiers on OpenAI routes without affecting flex or
+		// priority and ultrafast tiers on OpenAI routes without affecting
 		// standard tiers. Stored defaults allow only priority and downgrade
 		// disallowed ultrafast requests to priority.
 		// Permitted accelerated tier set.
@@ -244,6 +243,36 @@ func (Group) Fields() []ent.Field {
 			MaxLen(20).
 			Default("downgrade").
 			Comment("Action for disallowed OpenAI accelerated tiers: block/downgrade/filter"),
+		// anthropic_fast_policy, anthropic_context_1m_policy, and the Anthropic
+		// cache fields control group-level Anthropic feature and prompt-cache
+		// handling on Messages routes. Stored defaults filter Fast Mode, pass
+		// through 1M Context headers and client cache breakpoints, use explicit
+		// block breakpoints when enabled, and follow request cache TTLs.
+		// Group Anthropic Fast Mode policy.
+		field.String("anthropic_fast_policy").
+			MaxLen(20).
+			Default("filter").
+			Comment("Group Anthropic Fast Mode policy: follow_request/force_fast/filter/block"),
+		// Group Anthropic 1M Context policy.
+		field.String("anthropic_context_1m_policy").
+			MaxLen(20).
+			Default("pass").
+			Comment("Group Anthropic 1M Context beta policy: pass/filter/block"),
+		// Group Anthropic prompt cache breakpoint policy.
+		field.String("anthropic_cache_breakpoint_policy").
+			MaxLen(24).
+			Default("passthrough").
+			Comment("Group Anthropic cache breakpoint policy: passthrough/converted_only/inject_if_missing/rewrite"),
+		// Group Anthropic prompt cache breakpoint injection mode.
+		field.String("anthropic_cache_breakpoint_mode").
+			MaxLen(16).
+			Default("explicit").
+			Comment("Group Anthropic cache breakpoint mode: explicit/top_level"),
+		// Group Anthropic prompt cache TTL override policy.
+		field.String("anthropic_cache_ttl_policy").
+			MaxLen(20).
+			Default("follow_request").
+			Comment("Group Anthropic cache TTL policy: follow_request/5m/1h"),
 		// Legacy Fast forcing flag.
 		field.Bool("force_openai_fast").
 			Default(false).

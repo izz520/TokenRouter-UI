@@ -50,12 +50,12 @@ type Group struct {
 	DisplayBrand string `json:"display_brand,omitempty"`
 	// Allows image generation in this group
 	AllowImageGeneration bool `json:"allow_image_generation,omitempty"`
-	// Allows batch image generation in this group
-	AllowBatchImageGeneration bool `json:"allow_batch_image_generation,omitempty"`
 	// Model and feature policy for this group
 	RoutingPolicy jsontext.Value `json:"routing_policy,omitempty"`
 	// Restricts access to Claude Code clients
 	ClaudeCodeOnly bool `json:"claude_code_only,omitempty"`
+	// Allowed official Claude Code client surfaces when claude_code_only is enabled
+	ClaudeCodeAllowedClients []protocol.ClaudeCodeClientType `json:"claude_code_allowed_clients,omitempty"`
 	// Fallback group ID for non-Claude Code requests
 	FallbackGroupID *int64 `json:"fallback_group_id,omitempty"`
 	// Fallback group ID for invalid requests
@@ -88,6 +88,16 @@ type Group struct {
 	OpenaiFastAllowedTiers []string `json:"openai_fast_allowed_tiers,omitempty"`
 	// Action for disallowed OpenAI accelerated tiers: block/downgrade/filter
 	OpenaiFastDisallowedAction string `json:"openai_fast_disallowed_action,omitempty"`
+	// Group Anthropic Fast Mode policy: follow_request/force_fast/filter/block
+	AnthropicFastPolicy string `json:"anthropic_fast_policy,omitempty"`
+	// Group Anthropic 1M Context beta policy: pass/filter/block
+	AnthropicContext1mPolicy string `json:"anthropic_context_1m_policy,omitempty"`
+	// Group Anthropic cache breakpoint policy: passthrough/converted_only/inject_if_missing/rewrite
+	AnthropicCacheBreakpointPolicy string `json:"anthropic_cache_breakpoint_policy,omitempty"`
+	// Group Anthropic cache breakpoint mode: explicit/top_level
+	AnthropicCacheBreakpointMode string `json:"anthropic_cache_breakpoint_mode,omitempty"`
+	// Group Anthropic cache TTL policy: follow_request/5m/1h
+	AnthropicCacheTTLPolicy string `json:"anthropic_cache_ttl_policy,omitempty"`
 	// Forces service_tier=priority on requests through this OpenAI group
 	ForceOpenaiFast bool `json:"force_openai_fast,omitempty"`
 	// Restricts group membership to providers whose type is not apikey
@@ -227,15 +237,15 @@ func (*Group) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case group.FieldLocalization, group.FieldAdvancedSchedulerOverrides, group.FieldRoutingPolicy, group.FieldModelRouting, group.FieldSupportedModelScopes, group.FieldAllowedProtocols, group.FieldProtocolFallbacks, group.FieldOpenaiFastAllowedTiers, group.FieldModelsListConfig, group.FieldAvailabilityProbeConfig, group.FieldReasoningEffortMappings:
+		case group.FieldLocalization, group.FieldAdvancedSchedulerOverrides, group.FieldRoutingPolicy, group.FieldClaudeCodeAllowedClients, group.FieldModelRouting, group.FieldSupportedModelScopes, group.FieldAllowedProtocols, group.FieldProtocolFallbacks, group.FieldOpenaiFastAllowedTiers, group.FieldModelsListConfig, group.FieldAvailabilityProbeConfig, group.FieldReasoningEffortMappings:
 			values[i] = new([]byte)
-		case group.FieldIsExclusive, group.FieldAllowImageGeneration, group.FieldAllowBatchImageGeneration, group.FieldClaudeCodeOnly, group.FieldModelRoutingEnabled, group.FieldMcpXMLInject, group.FieldAllowMessagesDispatch, group.FieldAllowLive, group.FieldForceOpenaiFast, group.FieldRequireOauthOnly, group.FieldRequirePrivacySet, group.FieldSessionIsolationEnabled:
+		case group.FieldIsExclusive, group.FieldAllowImageGeneration, group.FieldClaudeCodeOnly, group.FieldModelRoutingEnabled, group.FieldMcpXMLInject, group.FieldAllowMessagesDispatch, group.FieldAllowLive, group.FieldForceOpenaiFast, group.FieldRequireOauthOnly, group.FieldRequirePrivacySet, group.FieldSessionIsolationEnabled:
 			values[i] = new(sql.NullBool)
 		case group.FieldRateMultiplier:
 			values[i] = new(sql.NullFloat64)
 		case group.FieldID, group.FieldFallbackGroupID, group.FieldFallbackGroupIDOnInvalidRequest, group.FieldUnavailableFallbackGroupID, group.FieldSortOrder, group.FieldRpmLimit:
 			values[i] = new(sql.NullInt64)
-		case group.FieldName, group.FieldDescription, group.FieldStatus, group.FieldDuplicateOperationID, group.FieldSchedulerType, group.FieldDisplayBrand, group.FieldResponsesImagePolicy, group.FieldOpenaiFastPolicy, group.FieldOpenaiFastDisallowedAction, group.FieldDefaultMappedModel, group.FieldMaxReasoningEffort, group.FieldMaxReasoningEffortOverLimit:
+		case group.FieldName, group.FieldDescription, group.FieldStatus, group.FieldDuplicateOperationID, group.FieldSchedulerType, group.FieldDisplayBrand, group.FieldResponsesImagePolicy, group.FieldOpenaiFastPolicy, group.FieldOpenaiFastDisallowedAction, group.FieldAnthropicFastPolicy, group.FieldAnthropicContext1mPolicy, group.FieldAnthropicCacheBreakpointPolicy, group.FieldAnthropicCacheBreakpointMode, group.FieldAnthropicCacheTTLPolicy, group.FieldDefaultMappedModel, group.FieldMaxReasoningEffort, group.FieldMaxReasoningEffortOverLimit:
 			values[i] = new(sql.NullString)
 		case group.FieldCreatedAt, group.FieldUpdatedAt, group.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
@@ -351,12 +361,6 @@ func (_m *Group) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.AllowImageGeneration = value.Bool
 			}
-		case group.FieldAllowBatchImageGeneration:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field allow_batch_image_generation", values[i])
-			} else if value.Valid {
-				_m.AllowBatchImageGeneration = value.Bool
-			}
 		case group.FieldRoutingPolicy:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field routing_policy", values[i])
@@ -370,6 +374,14 @@ func (_m *Group) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field claude_code_only", values[i])
 			} else if value.Valid {
 				_m.ClaudeCodeOnly = value.Bool
+			}
+		case group.FieldClaudeCodeAllowedClients:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field claude_code_allowed_clients", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.ClaudeCodeAllowedClients); err != nil {
+					return fmt.Errorf("unmarshal field claude_code_allowed_clients: %w", err)
+				}
 			}
 		case group.FieldFallbackGroupID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -479,6 +491,36 @@ func (_m *Group) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field openai_fast_disallowed_action", values[i])
 			} else if value.Valid {
 				_m.OpenaiFastDisallowedAction = value.String
+			}
+		case group.FieldAnthropicFastPolicy:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field anthropic_fast_policy", values[i])
+			} else if value.Valid {
+				_m.AnthropicFastPolicy = value.String
+			}
+		case group.FieldAnthropicContext1mPolicy:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field anthropic_context_1m_policy", values[i])
+			} else if value.Valid {
+				_m.AnthropicContext1mPolicy = value.String
+			}
+		case group.FieldAnthropicCacheBreakpointPolicy:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field anthropic_cache_breakpoint_policy", values[i])
+			} else if value.Valid {
+				_m.AnthropicCacheBreakpointPolicy = value.String
+			}
+		case group.FieldAnthropicCacheBreakpointMode:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field anthropic_cache_breakpoint_mode", values[i])
+			} else if value.Valid {
+				_m.AnthropicCacheBreakpointMode = value.String
+			}
+		case group.FieldAnthropicCacheTTLPolicy:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field anthropic_cache_ttl_policy", values[i])
+			} else if value.Valid {
+				_m.AnthropicCacheTTLPolicy = value.String
 			}
 		case group.FieldForceOpenaiFast:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -681,14 +723,14 @@ func (_m *Group) String() string {
 	builder.WriteString("allow_image_generation=")
 	builder.WriteString(fmt.Sprintf("%v", _m.AllowImageGeneration))
 	builder.WriteString(", ")
-	builder.WriteString("allow_batch_image_generation=")
-	builder.WriteString(fmt.Sprintf("%v", _m.AllowBatchImageGeneration))
-	builder.WriteString(", ")
 	builder.WriteString("routing_policy=")
 	builder.WriteString(fmt.Sprintf("%v", _m.RoutingPolicy))
 	builder.WriteString(", ")
 	builder.WriteString("claude_code_only=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ClaudeCodeOnly))
+	builder.WriteString(", ")
+	builder.WriteString("claude_code_allowed_clients=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ClaudeCodeAllowedClients))
 	builder.WriteString(", ")
 	if v := _m.FallbackGroupID; v != nil {
 		builder.WriteString("fallback_group_id=")
@@ -743,6 +785,21 @@ func (_m *Group) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("openai_fast_disallowed_action=")
 	builder.WriteString(_m.OpenaiFastDisallowedAction)
+	builder.WriteString(", ")
+	builder.WriteString("anthropic_fast_policy=")
+	builder.WriteString(_m.AnthropicFastPolicy)
+	builder.WriteString(", ")
+	builder.WriteString("anthropic_context_1m_policy=")
+	builder.WriteString(_m.AnthropicContext1mPolicy)
+	builder.WriteString(", ")
+	builder.WriteString("anthropic_cache_breakpoint_policy=")
+	builder.WriteString(_m.AnthropicCacheBreakpointPolicy)
+	builder.WriteString(", ")
+	builder.WriteString("anthropic_cache_breakpoint_mode=")
+	builder.WriteString(_m.AnthropicCacheBreakpointMode)
+	builder.WriteString(", ")
+	builder.WriteString("anthropic_cache_ttl_policy=")
+	builder.WriteString(_m.AnthropicCacheTTLPolicy)
 	builder.WriteString(", ")
 	builder.WriteString("force_openai_fast=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ForceOpenaiFast))

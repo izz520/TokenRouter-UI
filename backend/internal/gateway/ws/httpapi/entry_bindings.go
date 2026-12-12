@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"time"
 
@@ -40,8 +41,9 @@ import (
 // entry_bindings.go binds WebSocket entry operations to HTTP authentication,
 // routing, admission, and completion services. Later turns reauthenticate
 // against current identity and funding data. The refreshed Key is published
-// separately for request allowance checks; routing and completion continue to
-// use the connection's original Key and subscription references. An accepted
+// separately for request allowance checks. Routing and completion retain the
+// connection's original Key, while automatic cost holds reload the grants
+// available to that payer and group before reserving each turn. An accepted
 // request's background completion therefore needs a turn-specific request ID
 // and capture context even when several turns share one Gin request.
 //
@@ -58,6 +60,7 @@ import (
 type Bindings struct {
 	BindSticky   func(context.Context, *int64, string, int64) error // optional session provider binder
 	Pricing      *admission.ModelPricing                            // selected model price admission
+	CostGuard    *admission.ChatCostGuard                           // optional per-turn cost guard and hold
 	Common       openaiattempt.Bindings                             // shared attempt support services
 	Dependencies gatewayhttp.OpenAIDependencies                     // entry service availability checks
 	Prompt       gatewayhttp.MessagesPrompt                         // user prompt replacement dependency
@@ -747,12 +750,16 @@ func (t *openAIWSEntryTarget) EnforceClient(ctx context.Context, first []byte) e
 	return t.root.bindings.Common.Forward.EnforceOpenAIClientPolicyForRequest(ctx, t.root.c, t.provider, first, router)
 }
 
-// ResolveRouting rechecks the selected provider's model capability and then
-// verifies pricing for WS ingress. The responses flag chooses the applicable
-// endpoint capability. Routing errors return immediately; missing price
-// admission marks local policy denial and returns its error before the turn
-// can be forwarded.
-func (t *openAIWSEntryTarget) ResolveRouting(ctx context.Context, model string, responses bool) (string, error) {
+// ResolveRouting rechecks the selected provider's model capability, verifies
+// pricing, and enforces per-turn chat cost guard admission for WS ingress.
+// Automatic holds need current grants because earlier turns may have exhausted
+// one or more subscriptions since the connection opened.
+//
+// Passthrough can resolve models before the turn's Key reauthorization. Read
+// funding independently for the connection's fixed payer and group without
+// replacing the subscription captured for completion. A failed lookup cannot
+// establish wallet-only funding and stops the turn.
+func (t *openAIWSEntryTarget) ResolveRouting(ctx context.Context, model string, responses bool, payload []byte) (string, error) {
 	capability := provider.OpenAIEndpointCapabilityTextGeneration
 	if responses {
 		capability = provider.OpenAIEndpointCapabilityResponses
@@ -761,10 +768,28 @@ func (t *openAIWSEntryTarget) ResolveRouting(ctx context.Context, model string, 
 	if err != nil {
 		return "", err
 	}
-	err = gatewayhttp.CheckTextModelPricing(ctx, t.root.bindings.Pricing, t.root.key, t.provider, model, mapped, nil, protocol.ProtocolResponsesWebSocket)
+	billingModel, resolved, err := gatewayhttp.ResolveTextModelPricing(ctx, t.root.bindings.Pricing, t.root.key, t.provider, model, mapped, nil, protocol.ProtocolResponsesWebSocket)
 	if err != nil {
 		gatewayhttp.MarkOpsClientBusinessLimited(t.root.c, gatewayhttp.OpsClientBusinessLimitedReasonLocalPolicyDenied)
 		return "", err
+	}
+	if t.root.bindings.CostGuard != nil && resolved != nil {
+		guard := t.root.bindings.CostGuard
+		sub := t.root.subscription
+		if reader := t.root.bindings.Subscriptions; reader != nil &&
+			apikey.APIKeyEffectiveBillingMode(t.root.key) == billing.APIKeyBillingModeAuto && guard.Enabled(ctx) {
+			funding, fundingErr := admission.ResolveFundingFromKey(ctx, t.root.key, reader, true)
+			if fundingErr != nil {
+				return "", errors.Join(admission.ErrChatCostRejected, billing.ErrBillingServiceUnavailable.WithCause(fundingErr))
+			}
+			sub = funding.Subscription
+		}
+		if err = gatewayhttp.CheckChatCostGuard(ctx, guard, telemetry.RequestIDValue(ctx), t.root.key, sub, resolved, billingModel, payload); err != nil {
+			if status, _, _, _ := gatewayhttp.BillingErrorDetails(err); status < http.StatusInternalServerError {
+				gatewayhttp.MarkOpsClientBusinessLimited(t.root.c, gatewayhttp.OpsClientBusinessLimitedReasonLocalPolicyDenied)
+			}
+			return "", err
+		}
 	}
 	return mapped, nil
 }
