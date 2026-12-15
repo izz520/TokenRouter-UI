@@ -38,7 +38,10 @@ export default {
       estimatedCostTotal: '{cost}',
       estimatedCostToken: 'Est. ~{cost}',
       tokenPricingNote:
-        'Reserves up to {hold} at submission, then settles from actual token usage.',
+        'We temporarily reserve the estimated cost on submission and settle the difference based on actual usage.',
+      tokenAutoNote: 'Automatic size or quality may increase or decrease the final cost.',
+      tokenGifNote: 'GIF estimates multiply the cost per frame by the requested frame count.',
+      estimateUnavailable: 'Estimate unavailable. Refresh to retry.',
       tokenRatesSummary: 'Text in {input}/M · Image in {imageInput}/M · Image out {imageOutput}/M',
       dimensionBounds: {
         invalid_number: 'Enter positive integer pixel dimensions.',
@@ -177,6 +180,7 @@ export default {
     },
     result: {
       actualCost: 'Actual cost: {cost}',
+      estimatedUsage: 'Billed using estimated usage',
       tokenUsage: 'In {input} · Out {output} tokens',
       missing: 'Missing',
     },
@@ -262,6 +266,18 @@ export default {
           title: 'Failed to retrieve generated image',
           hint: 'The upstream image URL could not be downloaded. No charge was applied; submit the task again.',
         },
+        IMAGE_RESPONSE_TOO_LARGE: {
+          title: 'Image response exceeds the platform limit',
+          hint: 'No charge was applied. Choose a lower resolution or a supported compressed format.',
+        },
+        IMAGE_OUTPUT_TOO_LARGE: {
+          title: 'Generated image file is too large',
+          hint: 'The file exceeds the single-image limit. No charge was applied. Try a lower resolution or a compressed format.',
+        },
+        INVALID_IMAGE_RESPONSE: {
+          title: 'Invalid upstream image response',
+          hint: 'The service could not read the image result. No charge was applied. Contact an administrator if this persists.',
+        },
         INVALID_IMAGE_OUTPUT: {
           title: 'Corrupted image response',
           hint: 'The returned image data failed format verification. No charge was applied; please retry.',
@@ -289,6 +305,8 @@ export default {
       maskRequired:
         'Inpaint requires a mask. Select an image and paint the area with the brush first.',
       referenceLimit: 'This model supports at most {max} reference images.',
+      unsupportedTokenPricing:
+        'Grok Imagine requires per-image or per-request pricing. Select another model or contact the administrator.',
       submitFailed: 'Failed to submit the creative run. Please retry.',
       historyFailed: 'Failed to load run history. Check this browser storage permission and retry.',
       workspaceUnavailable:

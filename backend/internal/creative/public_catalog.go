@@ -11,15 +11,14 @@ import (
 
 	"github.com/TokenFlux/TokenRouter/internal/modelcatalog"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
-	"github.com/TokenFlux/TokenRouter/internal/provider/modelrules"
 )
 
 // public_catalog.go lists user-accessible Creative Studio models, discovers
 // administrator model candidates, and resolves route capabilities and display
 // quotes.
 // User discovery evaluates administrator allowlist entries against active
-// group permissions, provider scheduling state, and first-tier quote
-// availability, while administrator candidate discovery combines finite
+// group permissions, provider scheduling state, quote availability and
+// supported token estimation. Administrator candidate discovery combines finite
 // configured names across providers and groups without user-binding filters.
 //
 // Image capabilities determine size, aspect-ratio, quality, background,
@@ -64,9 +63,10 @@ type creativeModelRoute struct {
 	// common attributes per operation
 	OperationAttributes map[string]modelcatalog.Attributes
 	// Platform names the chosen platform; Model is its first resolved
-	// upstream image name.
-	Platform, Model string
-	Operations      []string // admitted operations by platform
+	// upstream image name; ReferenceModel carries any resolved reference or
+	// canonical author model identity for token estimation.
+	Platform, Model, ReferenceModel string
+	Operations                      []string // admitted operations by platform
 }
 
 // mappedCatalogModel returns trimmed nonblank provider mapping or the supplied
@@ -110,8 +110,10 @@ func (s *Public) GetCapabilities(ctx context.Context) *CreativeCapabilitiesRespo
 // operations, while route capabilities determine sizes independently from
 // price overrides. A missing first-tier quote excludes a model. Display prices
 // reflect the user's effective group or subscription multiplier so UI estimates
-// align with task reservation holds. Output format choices use each admitted
-// operation's route attributes; their legacy union excludes disabled operations.
+// align with task reservation holds. Token cards also supply a versioned rule
+// selected by the resolved model. Grok Imagine token cards are omitted because
+// they cannot be estimated or admitted at submission. Output formats use each
+// admitted operation's attributes. The union excludes disabled operations.
 func (s *Public) ListModels(ctx context.Context, userID int64) (*CreativeModelsResponse, error) {
 	if !s.Enabled(ctx) {
 		// Disabled discovery uses an empty successful array for the
@@ -197,6 +199,13 @@ func (s *Public) ListModels(ctx context.Context, userID int64) (*CreativeModelsR
 			if !ok {
 				continue
 			}
+			publicPricing := quote.ToPublic(effectiveRate)
+			if publicPricing.PricingMode == CreativePricingModeToken {
+				publicPricing.TokenEstimation = tokenEstimationFor(routes[model].ReferenceModel, finalModel, model)
+				if publicPricing.TokenEstimation == nil {
+					continue
+				}
+			}
 			// Format eligibility follows the same operation attributes as submission.
 			// Restrict the union to admitted operations so disabled generation cannot
 			// expose GIF when the only admitted operation has no usable animation route.
@@ -261,7 +270,7 @@ func (s *Public) ListModels(ctx context.Context, userID int64) (*CreativeModelsR
 				DefaultThinkingLevel:      capabilities.DefaultThinkingLevel,
 				MaxOutputCount:            capabilities.MaxOutputCount,
 				MaxReferenceImages:        capabilities.MaxReferenceImages,
-				Pricing:                   quote.ToPublic(effectiveRate),
+				Pricing:                   publicPricing,
 				Price512:                  price512,
 				Price1K:                   price1K,
 				Price2K:                   price2K,
@@ -421,8 +430,6 @@ func CreativeCapabilitiesForModel(platform, model string, attributes ...modelcat
 		if len(result.ThinkingLevels) > 0 && result.DefaultThinkingLevel == "" {
 			result.DefaultThinkingLevel = CreativeDefaultOption(result.ThinkingLevels, "minimal")
 		}
-	} else {
-		media = modelrules.MediaForModel(platform, model)
 	}
 	if media == nil {
 		return result

@@ -15,6 +15,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/ent/creativerun"
 	"github.com/TokenFlux/TokenRouter/ent/predicate"
 	"github.com/TokenFlux/TokenRouter/internal/billing"
+	"github.com/TokenFlux/TokenRouter/internal/billing/pricing"
 )
 
 // CreativeRunUpdate is the builder for updating CreativeRun entities.
@@ -321,6 +322,18 @@ func (_u *CreativeRunUpdate) AddRequestedOutputCount(v int) *CreativeRunUpdate {
 	return _u
 }
 
+// SetImagePricing sets the "image_pricing" field.
+func (_u *CreativeRunUpdate) SetImagePricing(v *pricing.ImageUsage) *CreativeRunUpdate {
+	_u.mutation.SetImagePricing(v)
+	return _u
+}
+
+// ClearImagePricing clears the value of the "image_pricing" field.
+func (_u *CreativeRunUpdate) ClearImagePricing() *CreativeRunUpdate {
+	_u.mutation.ClearImagePricing()
+	return _u
+}
+
 // SetImageSize sets the "image_size" field.
 func (_u *CreativeRunUpdate) SetImageSize(v string) *CreativeRunUpdate {
 	_u.mutation.SetImageSize(v)
@@ -607,6 +620,26 @@ func (_u *CreativeRunUpdate) SetNillablePlanGroupRateMultiplierEnabled(v *bool) 
 	if v != nil {
 		_u.SetPlanGroupRateMultiplierEnabled(*v)
 	}
+	return _u
+}
+
+// SetUsageSource sets the "usage_source" field.
+func (_u *CreativeRunUpdate) SetUsageSource(v string) *CreativeRunUpdate {
+	_u.mutation.SetUsageSource(v)
+	return _u
+}
+
+// SetNillableUsageSource sets the "usage_source" field if the given value is not nil.
+func (_u *CreativeRunUpdate) SetNillableUsageSource(v *string) *CreativeRunUpdate {
+	if v != nil {
+		_u.SetUsageSource(*v)
+	}
+	return _u
+}
+
+// ClearUsageSource clears the value of the "usage_source" field.
+func (_u *CreativeRunUpdate) ClearUsageSource() *CreativeRunUpdate {
+	_u.mutation.ClearUsageSource()
 	return _u
 }
 
@@ -1172,6 +1205,11 @@ func (_u *CreativeRunUpdate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "CreativeRun.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.UsageSource(); ok {
+		if err := creativerun.UsageSourceValidator(v); err != nil {
+			return &ValidationError{Name: "usage_source", err: fmt.Errorf(`ent: validator failed for field "CreativeRun.usage_source": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.ErrorCode(); ok {
 		if err := creativerun.ErrorCodeValidator(v); err != nil {
 			return &ValidationError{Name: "error_code", err: fmt.Errorf(`ent: validator failed for field "CreativeRun.error_code": %w`, err)}
@@ -1280,6 +1318,12 @@ func (_u *CreativeRunUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if value, ok := _u.mutation.AddedRequestedOutputCount(); ok {
 		_spec.AddField(creativerun.FieldRequestedOutputCount, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.ImagePricing(); ok {
+		_spec.SetField(creativerun.FieldImagePricing, field.TypeJSON, value)
+	}
+	if _u.mutation.ImagePricingCleared() {
+		_spec.ClearField(creativerun.FieldImagePricing, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.ImageSize(); ok {
 		_spec.SetField(creativerun.FieldImageSize, field.TypeString, value)
 	}
@@ -1362,6 +1406,12 @@ func (_u *CreativeRunUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if value, ok := _u.mutation.PlanGroupRateMultiplierEnabled(); ok {
 		_spec.SetField(creativerun.FieldPlanGroupRateMultiplierEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.UsageSource(); ok {
+		_spec.SetField(creativerun.FieldUsageSource, field.TypeString, value)
+	}
+	if _u.mutation.UsageSourceCleared() {
+		_spec.ClearField(creativerun.FieldUsageSource, field.TypeString)
 	}
 	if value, ok := _u.mutation.InputTokens(); ok {
 		_spec.SetField(creativerun.FieldInputTokens, field.TypeInt, value)
@@ -1800,6 +1850,18 @@ func (_u *CreativeRunUpdateOne) AddRequestedOutputCount(v int) *CreativeRunUpdat
 	return _u
 }
 
+// SetImagePricing sets the "image_pricing" field.
+func (_u *CreativeRunUpdateOne) SetImagePricing(v *pricing.ImageUsage) *CreativeRunUpdateOne {
+	_u.mutation.SetImagePricing(v)
+	return _u
+}
+
+// ClearImagePricing clears the value of the "image_pricing" field.
+func (_u *CreativeRunUpdateOne) ClearImagePricing() *CreativeRunUpdateOne {
+	_u.mutation.ClearImagePricing()
+	return _u
+}
+
 // SetImageSize sets the "image_size" field.
 func (_u *CreativeRunUpdateOne) SetImageSize(v string) *CreativeRunUpdateOne {
 	_u.mutation.SetImageSize(v)
@@ -2086,6 +2148,26 @@ func (_u *CreativeRunUpdateOne) SetNillablePlanGroupRateMultiplierEnabled(v *boo
 	if v != nil {
 		_u.SetPlanGroupRateMultiplierEnabled(*v)
 	}
+	return _u
+}
+
+// SetUsageSource sets the "usage_source" field.
+func (_u *CreativeRunUpdateOne) SetUsageSource(v string) *CreativeRunUpdateOne {
+	_u.mutation.SetUsageSource(v)
+	return _u
+}
+
+// SetNillableUsageSource sets the "usage_source" field if the given value is not nil.
+func (_u *CreativeRunUpdateOne) SetNillableUsageSource(v *string) *CreativeRunUpdateOne {
+	if v != nil {
+		_u.SetUsageSource(*v)
+	}
+	return _u
+}
+
+// ClearUsageSource clears the value of the "usage_source" field.
+func (_u *CreativeRunUpdateOne) ClearUsageSource() *CreativeRunUpdateOne {
+	_u.mutation.ClearUsageSource()
 	return _u
 }
 
@@ -2664,6 +2746,11 @@ func (_u *CreativeRunUpdateOne) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "CreativeRun.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.UsageSource(); ok {
+		if err := creativerun.UsageSourceValidator(v); err != nil {
+			return &ValidationError{Name: "usage_source", err: fmt.Errorf(`ent: validator failed for field "CreativeRun.usage_source": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.ErrorCode(); ok {
 		if err := creativerun.ErrorCodeValidator(v); err != nil {
 			return &ValidationError{Name: "error_code", err: fmt.Errorf(`ent: validator failed for field "CreativeRun.error_code": %w`, err)}
@@ -2789,6 +2876,12 @@ func (_u *CreativeRunUpdateOne) sqlSave(ctx context.Context) (_node *CreativeRun
 	if value, ok := _u.mutation.AddedRequestedOutputCount(); ok {
 		_spec.AddField(creativerun.FieldRequestedOutputCount, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.ImagePricing(); ok {
+		_spec.SetField(creativerun.FieldImagePricing, field.TypeJSON, value)
+	}
+	if _u.mutation.ImagePricingCleared() {
+		_spec.ClearField(creativerun.FieldImagePricing, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.ImageSize(); ok {
 		_spec.SetField(creativerun.FieldImageSize, field.TypeString, value)
 	}
@@ -2871,6 +2964,12 @@ func (_u *CreativeRunUpdateOne) sqlSave(ctx context.Context) (_node *CreativeRun
 	}
 	if value, ok := _u.mutation.PlanGroupRateMultiplierEnabled(); ok {
 		_spec.SetField(creativerun.FieldPlanGroupRateMultiplierEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.UsageSource(); ok {
+		_spec.SetField(creativerun.FieldUsageSource, field.TypeString, value)
+	}
+	if _u.mutation.UsageSourceCleared() {
+		_spec.ClearField(creativerun.FieldUsageSource, field.TypeString)
 	}
 	if value, ok := _u.mutation.InputTokens(); ok {
 		_spec.SetField(creativerun.FieldInputTokens, field.TypeInt, value)

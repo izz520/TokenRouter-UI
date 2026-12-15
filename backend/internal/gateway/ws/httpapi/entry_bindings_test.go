@@ -5,9 +5,11 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
+	coderws "github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 
@@ -25,9 +27,12 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/identity"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/protocol"
+	"github.com/TokenFlux/TokenRouter/internal/protocol/openai"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing"
 )
+
+// entry_bindings_test.go checks upgraded turn authorization, pricing and completion.
 
 // turnAuthentication supplies current Key results and records later admission
 // inputs.
@@ -307,6 +312,7 @@ func TestWSTurnCostGuardUsesCurrentAutoGrant(t *testing.T) {
 	settings := billing.NewCostGuardSettingsRuntime(nil, nil)
 	cfg := billing.DefaultChatCostGuardSettings()
 	cfg.MaxRequestCost = 2
+	cfg.BalanceUnitName = "积分"
 	settings.Publish(cfg)
 	model := "auto-turn"
 	prices := testkit.ResolverWithCards(t, billing.NewCalculator(nil, billing.CalculatorOptions{}), []routing.ModelPricingEntry{{
@@ -338,8 +344,40 @@ func TestWSTurnCostGuardUsesCurrentAutoGrant(t *testing.T) {
 		root:     adapter,
 		provider: gatewayprovider.NewExecutionProvider(&provider.Record{ID: 1, Platform: "openai", Type: "apikey"}),
 	}
-	_, err := target.ResolveRouting(t.Context(), model, false, nil)
-	require.ErrorIs(t, err, billing.ErrRequestCostLimitExceeded)
+	// Exercise a real upgraded connection. The full cost explanation is too
+	// long for a close control frame even when the unit is a short label.
+	rejected := make(chan error, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := coderws.Accept(w, r, nil)
+		if err != nil {
+			rejected <- err
+			return
+		}
+		adapter.call.Conn = conn
+		_, err = target.ResolveRouting(r.Context(), model, false, nil)
+		rejected <- err
+		adapter.Close(1008, gatewayws.EntryLocalRoutingErrorReason(model, err))
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	client, _, err := coderws.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), nil)
+	require.NoError(t, err)
+	defer func() { _ = client.CloseNow() }()
+	kind, payload, err := client.Read(ctx)
+	require.NoError(t, err)
+	require.Equal(t, coderws.MessageText, kind)
+	require.JSONEq(t, `{
+		"event_id":"evt_request_cost_limit_exceeded","type":"error","status":400,
+		"error":{"type":"invalid_request_error","code":"request_cost_limit_exceeded",
+		"message":"Estimated request cost (3.00 积分) exceeds the per-request limit (2.00 积分). Please shorten your conversation or use a less expensive model. No charges were incurred."}
+	}`, string(payload))
+	_, _, err = client.Read(ctx)
+	var closed coderws.CloseError
+	require.ErrorAs(t, err, &closed)
+	require.Equal(t, coderws.StatusPolicyViolation, closed.Code)
+	require.Equal(t, "request_cost_limit_exceeded. No charges were incurred.", closed.Reason)
+	require.ErrorIs(t, <-rejected, billing.ErrRequestCostLimitExceeded)
 	require.Same(t, original, adapter.subscription)
 }
 
@@ -363,4 +401,23 @@ func TestPrepareCompletionKeepsTurnIdentity(t *testing.T) {
 		require.Equal(t, "response-"+id, input.BillingKey)
 	}
 	require.Equal(t, "connection", telemetry.RequestIDValue(c.Request.Context()))
+}
+
+// TestAuthorizeTurnPersistentRevocation disables Persistent after the socket
+// opens. A later persistent request must stop before funding while ordinary
+// requests retain access on the reauthenticated group.
+func TestAuthorizeTurnPersistentRevocation(t *testing.T) {
+	key := &apikey.APIKey{
+		ID: 1, User: &identity.User{ID: 2}, BillingMode: billing.APIKeyBillingModeBalance,
+		Group: &routing.Group{AllowedProtocols: []protocol.ProtocolID{protocol.ProtocolResponsesWebSocket}},
+	}
+	current := apikey.CopyAPIKey(key)
+	current.Group.OpenAIPersistentDisabled = true
+	adapter := &openAIWSEntryAdapter{key: key, bindings: Bindings{
+		Keys:         &turnAuthentication{key: current},
+		CheckFunding: func(context.Context, *apikey.APIKey, *billing.UserSubscription, string, bool) error { return nil },
+	}}
+	ctx := requeststate.WithResponsesFeatures(t.Context(), openai.ResponsesFeatures{Persistent: true})
+	require.ErrorIs(t, adapter.AuthorizeTurn(ctx), gatewayws.ErrPersistentReasoningDisabled)
+	require.NoError(t, adapter.AuthorizeTurn(t.Context()))
 }

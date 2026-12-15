@@ -264,7 +264,7 @@ export function useCreativeStudio() {
    * quality, complexity, background, style, inputFidelity, and thinkingLevel are
    * optional model parameters normalized to empty strings when unsupported.
    */
-  const quality = ref('medium')
+  const quality = ref('')
   const complexity = ref('')
   const background = ref('auto')
   const style = ref('')
@@ -520,8 +520,9 @@ export function useCreativeStudio() {
   )
 
   /**
-   * buildCostEstimateInput packages current reactive controls for live display
-   * and upper-bound hold calculations.
+   * buildCostEstimateInput packages the controls used by the live quote. The
+   * preview preserves automatic choices so that only the estimator substitutes
+   * defaults, leaving the provider request unchanged.
    */
   function buildCostEstimateInput() {
     return {
@@ -540,16 +541,10 @@ export function useCreativeStudio() {
   }
 
   /**
-   * estimatedCost computes the live unit, per-request, or multimodal token cost
-   * preview for the current form state, returning null when no model is selected.
+   * estimatedCost tracks the submission estimate. Missing or unsupported token
+   * rules yield null so the composer can distinguish unavailable and free prices.
    */
-  const estimatedCost = computed(() => estimateCreativeCostUSD(buildCostEstimateInput(), false))
-
-  /**
-   * estimatedHoldCost computes the upper-bound token hold amount frozen at
-   * submission when quality is auto in token pricing mode.
-   */
-  const estimatedHoldCost = computed(() => estimateCreativeCostUSD(buildCostEstimateInput(), true))
+  const estimatedCost = computed(() => estimateCreativeCostUSD(buildCostEstimateInput()))
 
   /**
    * canGenerate checks model, operation, geometry bounds, format compatibility,
@@ -753,7 +748,8 @@ export function useCreativeStudio() {
     if (qualities.length === 0) {
       quality.value = ''
     } else if (!qualities.includes(quality.value)) {
-      quality.value = qualities.includes('medium') ? 'medium' : (qualities[0] ?? '')
+      const preferred = option.size_mode === 'resolution_and_aspect' ? 'auto' : 'medium'
+      quality.value = qualities.includes(preferred) ? preferred : (qualities[0] ?? '')
     }
 
     const complexities = option.complexities ?? []
@@ -1534,11 +1530,20 @@ export function useCreativeStudio() {
     runId: string,
     outputIndex: number,
     workspaceId: string,
+    expectedBytes?: number,
   ): Promise<Blob> {
     const maxAttempts = 3
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
-        return await getCreativeRunOutputContent(runId, outputIndex, workspaceId)
+        const blob = await getCreativeRunOutputContent(runId, outputIndex, workspaceId)
+        // A truncated transfer can still deliver a successful HTTP status.
+        if (
+          blob.size === 0 ||
+          (expectedBytes && expectedBytes > 0 && blob.size !== expectedBytes)
+        ) {
+          throw new Error('Incomplete creative image download')
+        }
+        return blob
       } catch (error) {
         const status = Number(
           (
@@ -1608,9 +1613,23 @@ export function useCreativeStudio() {
          * asset index before downloading the same output again.
          */
         let asset = assets.get(key) ?? outputAssetMap.value.get(key)
+        if (
+          asset &&
+          output.byte_size &&
+          output.byte_size > 0 &&
+          asset.blob.size !== output.byte_size
+        ) {
+          assets.delete(key)
+          asset = undefined
+        }
         if (asset) assets.set(key, asset)
         if (!asset) {
-          const blob = await fetchOutputWithRetry(run.id, output.output_index, activeWorkspaceId)
+          const blob = await fetchOutputWithRetry(
+            run.id,
+            output.output_index,
+            activeWorkspaceId,
+            output.byte_size,
+          )
           if (!isWorkspaceCurrent(activeWorkspaceId, activeWorkspaceGeneration)) return
           asset = {
             key,
@@ -2013,13 +2032,22 @@ export function useCreativeStudio() {
 
   /**
    * creativeErrorMessage chooses a workspace-specific message for unavailable
-   * local storage. Other failures use their string message when present,
+   * local storage and translates a rejected Grok price card for a user
+   * whose catalog went stale. Other failures use their message when present,
    * otherwise the supplied translation key supplies the operation-specific user
    * feedback.
    */
   function creativeErrorMessage(e: unknown, fallbackKey: string): string {
     if (e instanceof LocalStoreError && e.type === 'unavailable') {
       return t('creative.error.workspaceUnavailable')
+    }
+    if (
+      e &&
+      typeof e === 'object' &&
+      'reason' in e &&
+      e.reason === 'CREATIVE_TOKEN_PRICING_UNSUPPORTED'
+    ) {
+      return t('creative.error.unsupportedTokenPricing')
     }
     return extractErrorMessage(e) || t(fallbackKey)
   }
@@ -2093,7 +2121,6 @@ export function useCreativeStudio() {
     thinkingLevelOptions,
     maxReferenceImages,
     estimatedCost,
-    estimatedHoldCost,
     canGenerate,
     loadModels,
     selectOption,

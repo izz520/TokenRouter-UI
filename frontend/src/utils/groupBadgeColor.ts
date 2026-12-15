@@ -45,7 +45,7 @@ export interface GroupBadgeColorInput {
  * recognizable provider brand, platform, model family, or protocol family.
  */
 const NEUTRAL_GROUP_BADGE_CLASS =
-  'ring-1 ring-inset bg-surface-subtle text-gray-900 ring-black/8 dark:text-dark-50 dark:ring-dark-600'
+  'ring-1 ring-inset bg-surface-badge text-gray-900 ring-black/8 dark:text-dark-50 dark:ring-dark-600'
 
 /**
  * GROUP_TONE_CLASSES pairs soft light surfaces and translucent dark surfaces with crisp

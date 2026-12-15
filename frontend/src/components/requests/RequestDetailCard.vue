@@ -273,7 +273,7 @@ function shouldShowUsageConversion(usage: UsageEntry): boolean {
           </span>
           <span
             v-if="item.method"
-            class="rounded-compact bg-surface-strong px-1.5 py-0.5 font-mono text-xs font-medium text-gray-600 dark:text-dark-200"
+            class="rounded-compact bg-surface-badge px-1.5 py-0.5 font-mono text-xs font-medium text-gray-600 dark:text-dark-200"
             >{{ item.method }}</span
           >
           <span class="min-w-0 break-all font-mono text-sm text-gray-900 dark:text-dark-50">{{
@@ -503,7 +503,7 @@ function shouldShowUsageConversion(usage: UsageEntry): boolean {
             <RequestTimeline
               v-if="attempt.failure_timings"
               class="mt-3 sm:ml-9"
-              :timing="attempt.failure_timings"
+              :timing="{ ...attempt.failure_timings, attempt_number: attempt.number }"
             />
           </li>
         </ol>

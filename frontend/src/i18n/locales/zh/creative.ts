@@ -36,7 +36,10 @@ export default {
       estimatedCostPerRun: '{cost} / 次',
       estimatedCostTotal: '{cost}',
       estimatedCostToken: '预估 ~{cost}',
-      tokenPricingNote: '提交时最多临时预占 {hold}，完成后按实际 Token 用量多退少补。',
+      tokenPricingNote: '提交时将按预估费用临时冻结额度，完成后按实际用量多退少补。',
+      tokenAutoNote: '自动选择的尺寸或画质可能使最终费用高于或低于预估。',
+      tokenGifNote: 'GIF 费用按单帧用量和请求帧数近似估算。',
+      estimateUnavailable: '预估暂不可用，请刷新',
       tokenRatesSummary: '文本输入 {input}/M · 图片输入 {imageInput}/M · 图片输出 {imageOutput}/M',
       dimensionBounds: {
         invalid_number: '请输入有效的正整数像素宽高。',
@@ -172,6 +175,7 @@ export default {
     },
     result: {
       actualCost: '实际费用：{cost}',
+      estimatedUsage: '按估算用量结算',
       tokenUsage: '输入 {input} · 输出 {output} tokens',
       missing: '素材缺失',
     },
@@ -257,6 +261,18 @@ export default {
           title: '结果图片拉取失败',
           hint: '上游返回的图片地址无法下载，本次未扣费，请重新提交生成。',
         },
+        IMAGE_RESPONSE_TOO_LARGE: {
+          title: '上游图片响应超过平台大小限制',
+          hint: '本次未扣费。请降低分辨率，或选择模型支持的压缩格式。',
+        },
+        IMAGE_OUTPUT_TOO_LARGE: {
+          title: '生成的图片文件过大',
+          hint: '单张图片超过文件大小限制，本次未扣费。请降低分辨率或改用压缩格式。',
+        },
+        INVALID_IMAGE_RESPONSE: {
+          title: '上游图片响应格式异常',
+          hint: '无法从响应中读取图片结果，本次未扣费。若多次出现，请联系管理员。',
+        },
         INVALID_IMAGE_OUTPUT: {
           title: '上游返回的图片数据损坏',
           hint: '返回的图片字节未通过格式校验，本次未扣费，请重试。',
@@ -283,6 +299,7 @@ export default {
       sourceRequired: '图生图 / 局部重绘至少需要一张源图。',
       maskRequired: '局部重绘需要 mask，请先选中图片并用画笔绘制要重绘的区域。',
       referenceLimit: '当前模型最多支持 {max} 张参考图。',
+      unsupportedTokenPricing: 'Grok Imagine 需要按张或按次计费，请选择其他模型或联系管理员。',
       submitFailed: '提交生成失败，请重试。',
       historyFailed: '历史记录加载失败，请检查当前浏览器存储权限后重试。',
       workspaceUnavailable: '当前浏览器工作区不可用，请允许本站使用本地存储后重试。',

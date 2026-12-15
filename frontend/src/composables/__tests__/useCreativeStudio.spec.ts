@@ -734,6 +734,20 @@ describe('useCreativeStudio', () => {
     })
 
     /**
+     * An administrator can change a price card after the page loads. The
+     * pricing rejection should explain the configuration issue in the UI locale.
+     */
+    it('displays the localized pricing rejection for a stale catalog', async () => {
+      const { studio } = await setupStudio()
+      mockedApi.createCreativeRun.mockRejectedValueOnce({
+        reason: 'CREATIVE_TOKEN_PRICING_UNSUPPORTED',
+        message: 'Grok Imagine requires image or per-request pricing in Creative Studio',
+      })
+      expect(await studio.createRun({ sourceBlobs: [], maskBlob: null })).toBe(false)
+      expect(studio.error.value).toBe('creative.error.unsupportedTokenPricing')
+    })
+
+    /**
      * Creation fails twice before succeeding and then receives another new
      * submission. Retries through acceptance must share the same key, while the
      * subsequent submission receives a different one.
@@ -1050,6 +1064,33 @@ describe('useCreativeStudio', () => {
       expect(mockedStore.saveAsset).toHaveBeenCalledTimes(1)
       expect(mockedStore.saveAsset.mock.calls[0][0].outputIndex).toBe(1)
       expect(mockedApi.ackCreativeRunOutput).toHaveBeenCalledWith('run-1', 1, currentWorkspaceId())
+    })
+
+    /** A short HTTP 200 body must not replace or acknowledge a complete remote image. */
+    it('输出字节数不符时只重试下载，完整落盘后才确认', async () => {
+      const { studio } = await setupStudio()
+      mockedApi.getCreativeRuns.mockResolvedValue({
+        items: [
+          makeRun({
+            id: 'run-1',
+            status: 'succeeded',
+            outputs: [{ output_index: 0, status: 'succeeded', byte_size: 4 }],
+          }),
+        ],
+        total: 1,
+      })
+      mockedApi.getCreativeRunOutputContent
+        .mockResolvedValueOnce(new Blob(['ab']))
+        .mockResolvedValueOnce(new Blob(['abcd']))
+      await studio.createRun({ sourceBlobs: [], maskBlob: null })
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(mockedStore.saveAsset).not.toHaveBeenCalled()
+      expect(mockedApi.ackCreativeRunOutput).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(300)
+      expect(mockedApi.getCreativeRunOutputContent).toHaveBeenCalledTimes(2)
+      expect(mockedStore.saveAsset.mock.calls[0][0].blob.size).toBe(4)
+      expect(mockedApi.ackCreativeRunOutput).toHaveBeenCalledTimes(1)
+      expect(mockedApi.createCreativeRun).toHaveBeenCalledTimes(1)
     })
 
     /**

@@ -32,6 +32,9 @@ type Group struct {
 	Description            string                               `json:"description"`                       // group display description
 	DisplayBrand           string                               `json:"display_brand"`                     // configured display brand
 	RateMultiplier         float64                              `json:"rate_multiplier"`                   // group user price factor
+	// HideRateMultiplier suppresses both the group rate and any personal
+	// override on user-facing surfaces. Omission keeps both eligible for display.
+	HideRateMultiplier bool `json:"hide_rate_multiplier,omitempty"`
 	// Capacity is attached by capacity-aware group responses; absent
 	// observations leave it nil and omit the JSON member.
 	Capacity    *GroupCapacity `json:"capacity,omitempty"` // optional current group capacity
@@ -121,11 +124,13 @@ type GroupCapacity struct {
 // administrator settings include internal provider selection and scheduling
 // information.
 type AdminGroup[A any] struct {
-	Localization routing.GroupLocalization `json:"localization"` // editable localized group content
-	Group                                  // user-visible shared group fields
-	// ForceOpenAIFast mirrors the legacy forced-priority setting; the effective
+	DefaultImageModel       string                    `json:"default_image_model"` // Empty inherits the default image model.
+	Localization            routing.GroupLocalization `json:"localization"`        // editable localized group content
+	Group                                             // user-visible shared group fields
+	OpenAIPersistentEnabled bool                      `json:"openai_persistent_enabled"` // independent persistent reasoning permission
+	// ForceOpenAIFast mirrors the legacy forced-priority setting. The effective
 	// OpenAIFastPolicy expresses the complete administrator acceleration
-	// selection.
+	// selection including the newer fast tiers.
 	ForceOpenAIFast  bool   `json:"force_openai_fast"`  // legacy forced-priority policy mirror
 	OpenAIFastPolicy string `json:"openai_fast_policy"` // effective OpenAI acceleration policy
 	// OpenAIFastAllowedTiers and OpenAIFastDisallowedAction expose the group's

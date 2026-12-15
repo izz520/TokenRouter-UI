@@ -208,7 +208,7 @@
             <button
               v-if="uploadedToolFile || toolUploadError"
               type="button"
-              class="btn-icon-sm text-gray-500 hover:bg-surface-strong hover:text-gray-700 dark:text-dark-400 dark:hover:text-dark-100"
+              class="btn-icon-sm text-gray-500 transition-colors enabled:hover:bg-surface-hover enabled:hover:text-gray-700 dark:text-dark-400 dark:enabled:hover:text-dark-100"
               :disabled="busy"
               :title="t('admin.providers.deepseekToolTest.clearFile')"
               :aria-label="t('admin.providers.deepseekToolTest.clearFile')"
@@ -836,7 +836,7 @@ const canTestSingle = computed(
   () =>
     !busy.value &&
     !readingToolFile.value &&
-    (!requiresModelSelection.value || !!selectedModelId.value) &&
+    (!requiresModelSelection.value || !!selectedModelId.value.trim()) &&
     !toolUploadError.value &&
     (!isDecisionProvider.value || !!decisionPayload.value),
 )
@@ -929,16 +929,13 @@ watch(testType, (nextType) => {
 
 /**
  * loadAvailableModels fetches the current provider catalog and resets batch selection after
- * settlement. Failure clears the catalog; Jev keeps its manual default model, and other
- * platforms require an administrator selection.
+ * settlement. All inference tests start with an empty manual selection.
  */
 const loadAvailableModels = async () => {
   if (!props.provider) return
 
   loadingModels.value = true
-  // Jev starts with its manual model identifier; other platforms keep selection empty until the
-  // administrator chooses or enters a model.
-  selectedModelId.value = props.provider.platform === 'jev' ? 'jev-latest' : ''
+  selectedModelId.value = ''
   try {
     const models = await adminAPI.providers.getAvailableModels(props.provider.id)
     availableModels.value = models
@@ -947,7 +944,7 @@ const loadAvailableModels = async () => {
     // Clearing failed catalog results leaves manual model entry available and prevents the
     // batch panel from offering stale catalog models.
     availableModels.value = []
-    selectedModelId.value = props.provider.platform === 'jev' ? 'jev-latest' : ''
+    selectedModelId.value = ''
   } finally {
     loadingModels.value = false
     batch.reset(availableModels.value.map((model) => model.id))

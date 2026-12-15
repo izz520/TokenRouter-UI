@@ -71,7 +71,7 @@
                 :href="docUrl"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-gray-200 bg-surface px-7 py-3 text-sm font-semibold text-gray-900 transition hover:bg-surface-hover dark:border-white/10 dark:text-white"
+                class="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border control-surface px-7 py-3 text-sm font-semibold text-gray-900 transition dark:text-white"
               >
                 <Icon name="book" size="sm" />
                 <span>{{ t('home.spatial.readDocs') }}</span>
@@ -79,7 +79,7 @@
               <router-link
                 v-else
                 to="/models"
-                class="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-gray-200 bg-surface px-7 py-3 text-sm font-semibold text-gray-900 transition hover:bg-surface-hover dark:border-white/10 dark:text-white"
+                class="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border control-surface px-7 py-3 text-sm font-semibold text-gray-900 transition dark:text-white"
               >
                 <Icon name="modelMarketplace" size="sm" />
                 <span>{{ t('home.exploreMarketplace') }}</span>
@@ -479,7 +479,7 @@
             <article
               v-for="item in visiblePlazaModels"
               :key="item.key"
-              class="flex flex-col justify-between rounded-dialog border border-gray-200/80 bg-surface-subtle p-5 transition duration-fast hover:-translate-y-0.5 hover:bg-surface-hover hover:shadow-md dark:border-dark-500"
+              class="flex flex-col justify-between rounded-dialog border control-surface p-5 transition duration-fast"
             >
               <div>
                 <div class="flex items-center justify-between gap-2">

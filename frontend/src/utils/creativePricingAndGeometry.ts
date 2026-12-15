@@ -3,6 +3,7 @@ import type {
   CreativeModelOption,
   CreativePricingMode,
   CreativeSizeMode,
+  CreativeTokenEstimation,
 } from '@/api/creative'
 
 /**
@@ -13,12 +14,11 @@ import type {
  * discrete pixel presets, and GPT Image 2 models accept arbitrary 16-pixel
  * multiples up to a 4K pixel budget alongside an optional auto mode.
  *
- * Cost estimation mirrors the backend token_pricing.go rules across image,
- * per_request, and token billing modes. Token-priced models have no fixed unit
- * charge before generation, so the estimator computes deterministic six-bucket
- * multimodal token counts from prompt runes, reference count, dimensions, quality,
- * animation frames, and reasoning effort to show live UI cost previews and the
- * upper-bound temporary reservation hold.
+ * The server resolves the model behind a public alias and publishes the same
+ * rule used for its reservation. Changes to prompt text, references, quality,
+ * animation frames, and geometry are priced locally. A client that cannot read
+ * the current rule leaves the preview unavailable instead of guessing a price
+ * from the selected model name.
  */
 
 /**
@@ -34,6 +34,9 @@ export const KNOWN_CREATIVE_DIAGNOSTIC_CODES: ReadonlySet<string> = new Set([
   'RATE_LIMITED',
   'UPSTREAM_UNAVAILABLE',
   'IMAGE_DOWNLOAD_FAILED',
+  'IMAGE_RESPONSE_TOO_LARGE',
+  'IMAGE_OUTPUT_TOO_LARGE',
+  'INVALID_IMAGE_RESPONSE',
   'INVALID_IMAGE_OUTPUT',
   'RESULT_EXPIRED',
 ])
@@ -52,6 +55,13 @@ const SERVER_FALLBACK_DIAGNOSTIC_MESSAGES: ReadonlySet<string> = new Set([
   'The image model channel is temporarily rate limited. Held quota has been released; try again shortly.',
   'The generated image could not be retrieved from upstream storage. Held quota has been released.',
   'The upstream service returned an incomplete or unreadable image payload. Held quota has been released.',
+  'Upstream response too large',
+  'Upstream image response exceeds the platform size limit.',
+  'Generated image exceeds the file size limit',
+  'Generated image exceeds the file size limit.',
+  'Invalid upstream image response.',
+  'Upstream image response contains invalid JSON',
+  'Failed to download upstream image output',
   'The upstream image service is temporarily unavailable. Held quota has been released.',
   'transient output expired before client acknowledgment',
   'transient result expired or worker lost before client acknowledgment',
@@ -156,14 +166,9 @@ const DEFAULT_CUSTOM_QUICK_PRESETS = [
 ]
 
 /**
- * Token benchmark constants match backend/internal/creative/token_pricing.go so
- * client estimates and server reservation holds track the same tile budgets.
+ * These units convert the quoted rates and classify custom dimensions for
+ * fixed-price media. Model-dependent token coefficients arrive with the quote.
  */
-const MIN_ESTIMATED_PROMPT_TOKENS = 32
-const OPENAI_REFERENCE_IMAGE_TOKENS = 1100
-const GEMINI_REFERENCE_IMAGE_TOKENS = 1120
-const GEMINI_512_REFERENCE_TOKENS = 560
-const MIN_SCALED_GPT_IMAGE2_TOKENS = 64
 const TOKENS_PER_MILLION = 1_000_000
 const MAX_4K_IMAGE_BILLING_PIXELS = 5120 * 4096
 
@@ -448,11 +453,12 @@ export function formatPixelPresetLabel(preset: string, includeRatio = true): str
  * 1K, 2K, 4K, or 8K using the longest edge and 4K pixel-area ceiling, matching
  * backend image_billing_size.go.
  */
-export function classifyImageBillingTier(size: string): '512' | '1K' | '2K' | '4K' | '8K' {
+export function classifyImageBillingTier(size: string): '512' | '1K' | '1.5K' | '2K' | '4K' | '8K' {
   const trimmed = size.trim()
   const lower = trimmed.toLowerCase()
   if (lower === '512') return '512'
   if (lower === '1k') return '1K'
+  if (lower === '1.5k') return '1.5K'
   if (lower === '2k') return '2K'
   if (lower === '4k') return '4K'
   if (lower === '8k') return '8K'
@@ -471,11 +477,12 @@ export function classifyImageBillingTier(size: string): '512' | '1K' | '2K' | '4
 
 /**
  * estimatePromptTextTokens approximates BPE prompt tokens from ASCII and
- * non-ASCII Unicode code points with a 32-token minimum floor.
+ * non-ASCII Unicode code points. The supplied floor also applies to an empty
+ * draft so the displayed amount stays aligned with short submitted prompts.
  */
-function estimatePromptTextTokens(prompt: string): number {
+function estimatePromptTextTokens(prompt: string, minimum: number): number {
   const trimmed = prompt.trim()
-  if (!trimmed) return MIN_ESTIMATED_PROMPT_TOKENS
+  if (!trimmed) return minimum
   let asciiCount = 0
   let nonAsciiCount = 0
   for (const ch of Array.from(trimmed)) {
@@ -483,183 +490,114 @@ function estimatePromptTextTokens(prompt: string): number {
     if (code <= 0x7f) asciiCount++
     else nonAsciiCount++
   }
+  // Round each character class up independently to whole tokens.
   const approx = Math.floor((asciiCount + 3) / 4) + Math.floor((nonAsciiCount * 2 + 2) / 3)
-  return Math.max(MIN_ESTIMATED_PROMPT_TOKENS, approx)
+  return Math.max(minimum, approx)
 }
 
 /**
- * normalizeModelFamily strips vendor prefixes and folds case for benchmark
- * token table dispatch.
- */
-function normalizeModelFamily(model: string): string {
-  let trimmed = model.trim().toLowerCase()
-  if (trimmed.startsWith('models/')) trimmed = trimmed.slice('models/'.length)
-  const slashIdx = trimmed.lastIndexOf('/')
-  if (slashIdx >= 0 && slashIdx + 1 < trimmed.length) {
-    trimmed = trimmed.slice(slashIdx + 1)
-  }
-  return trimmed
-}
-
-/**
- * isGeminiFamily reports whether normalized model belongs to Gemini or Nano
- * Banana image generation families.
- */
-function isGeminiFamily(model: string): boolean {
-  return model.startsWith('gemini-') || model.includes('nano-banana')
-}
-
-/**
- * estimateSingleImageOutputTokens returns benchmark image output tokens for one
- * generated output across GPT Image 2, GPT Image 1, and Gemini image families.
+ * estimateSingleImageOutputTokens applies the published algorithm for one
+ * frame. Tier models use resolution labels. Grid and preset models resolve
+ * automatic geometry from the quote so stale custom dimensions never affect
+ * an automatic request. Missing tables and unknown algorithms suppress the
+ * estimate instead of implying a zero price.
+ *
+ * A grid calculation rounds the short edge to even at exact half ties. Its
+ * two ceilings must stay separate to reproduce billed low and medium counts.
  */
 function estimateSingleImageOutputTokens(
-  model: string,
+  rule: CreativeTokenEstimation,
   input: CreativeCostEstimateInput,
-  reserveUpperBound: boolean,
-): number {
-  let quality = input.quality.trim().toLowerCase()
-  if (!quality || quality === 'auto') {
-    quality = reserveUpperBound ? 'high' : 'medium'
-  }
+): number | null {
   const size = input.imageSize.trim()
-  const frameMultiplier =
-    input.outputFormat === 'gif' && input.frameCount > 1 ? input.frameCount : 1
-
-  if (model.startsWith('gpt-image-2')) {
-    let base = 1756
-    if (quality === 'low') base = 196
-    else if (quality === 'high' || quality === 'xhigh' || quality === 'max') base = 7024
-
-    let area = 1536 * 1024
-    const parsed = parsePixelDimensions(size)
-    if (parsed) {
-      area = parsed.width * parsed.height
-    } else if (size.toLowerCase() !== 'auto' && input.customWidth > 0 && input.customHeight > 0) {
-      area = input.customWidth * input.customHeight
-    }
-    const scaled = Math.ceil((base * area) / (1024 * 1024))
-    return Math.max(MIN_SCALED_GPT_IMAGE2_TOKENS, scaled) * frameMultiplier
+  if (rule.algorithm === 'tier') {
+    // Unknown resolution labels use the advertised default tier, matching
+    // the server's treatment of a missing or automatic size.
+    return rule.tiers?.[size.toUpperCase()] ?? rule.tiers?.[rule.default_size] ?? null
   }
 
-  if (model.startsWith('gpt-image-1') || model.startsWith('chatgpt-image')) {
-    const parsed = parsePixelDimensions(size)
-    const rectangular =
-      size.toLowerCase() === '1536x1024' ||
-      size.toLowerCase() === '1024x1536' ||
-      (reserveUpperBound && (!size || size.toLowerCase() === 'auto')) ||
-      Boolean(parsed && parsed.width !== parsed.height)
-    if (quality === 'low') return rectangular ? 408 : 272
-    if (quality === 'high' || quality === 'xhigh' || quality === 'max') {
-      return rectangular ? 6240 : 4160
-    }
-    return rectangular ? 1584 : 1056
+  const automatic = !size || size.toLowerCase() === 'auto'
+  // A custom dimension draft may precede a formatted size. Only use the
+  // draft when the request is explicit and has both positive dimensions.
+  const dimensions = automatic
+    ? parsePixelDimensions(rule.default_size)
+    : (parsePixelDimensions(size) ??
+      (input.customWidth > 0 && input.customHeight > 0
+        ? { width: input.customWidth, height: input.customHeight }
+        : null))
+  if (!dimensions) return null
+  const { width, height } = dimensions
+  const selected = input.quality.trim().toLowerCase()
+  if (rule.algorithm === 'preset') {
+    const presets =
+      width !== height && rule.rectangular_presets ? rule.rectangular_presets : rule.presets
+    // Automatic quality has no preset of its own. The same default is
+    // applied by the server without changing the selected option.
+    return presets?.[selected] ?? presets?.[rule.default_quality] ?? null
   }
-
-  if (model.startsWith('gemini-2.5-flash-image')) {
-    return 1290
-  }
-
-  if (model.startsWith('gemini-3-pro-image') || model.includes('nano-banana-pro')) {
-    return size.toUpperCase() === '4K' ? 2000 : 1120
-  }
-
-  if (model.includes('nano-banana-3')) {
-    switch (size.toUpperCase()) {
-      case '2K':
-        return 1680
-      case '4K':
-        return 3780
-      case '8K':
-        return 11340
-      default:
-        return 1120
-    }
-  }
-
-  if (model.includes('nano-banana-2.1')) {
-    switch (size.toUpperCase()) {
-      case '2K':
-        return 1680
-      case '4K':
-        return 3780
-      default:
-        return 1120
-    }
-  }
-
-  if (isGeminiFamily(model)) {
-    switch (size.toUpperCase()) {
-      case '512':
-        return 747
-      case '2K':
-        return 1680
-      case '4K':
-        return 2520
-      case '8K':
-        return 11340
-      default:
-        return 1120
-    }
-  }
-
-  if (quality === 'low') return 408
-  if (quality === 'high' || quality === 'xhigh' || quality === 'max') return 4160
-  return 1584
+  if (rule.algorithm !== 'grid' || !rule.grid) return null
+  // Use the default for both grid spacing and the final multiplier when
+  // quality is automatic or absent from the supported levels.
+  const quality = Object.prototype.hasOwnProperty.call(rule.grid, selected)
+    ? selected
+    : rule.default_quality
+  const axis = rule.grid[quality]
+  if (!axis) return null
+  const ratio = Math.max(width, height) / Math.min(width, height)
+  const short = axis / ratio
+  const floor = Math.floor(short)
+  // Math.round always raises a half tie. Go rounds toward the even
+  // neighbor, which changes the billable grid of some wide images.
+  const shortAxis = short - floor === 0.5 ? floor + (floor % 2) : Math.round(short)
+  // Apply the pixel offset before the first ceiling.
+  const base = Math.ceil((axis * shortAxis * (2_000_000 + width * height)) / 4_000_000)
+  // A missing quality factor leaves the base count unchanged. Round
+  // again after scaling so fractional tokens never disappear.
+  return Math.ceil(base * Math.max(1, rule.multipliers?.[quality] ?? 1))
 }
 
 /**
- * estimateThinkingOutputTokens returns the reasoning-token allowance added when
- * a model enables thinking levels during image generation.
- */
-function estimateThinkingOutputTokens(thinkingLevel: string): number {
-  switch (thinkingLevel.trim().toLowerCase()) {
-    case '':
-    case 'none':
-      return 0
-    case 'minimal':
-    case 'low':
-      return 256
-    case 'medium':
-      return 1024
-    case 'high':
-    case 'xhigh':
-    case 'max':
-      return 2048
-    default:
-      return 512
-  }
-}
-
-/**
- * estimateCreativeTokenBuckets computes benchmark multimodal token counts for
- * display (reserveUpperBound = false) or upper-bound hold preview (true).
+ * estimateCreativeTokenBuckets returns the multimodal usage for the submitted
+ * controls or null if the browser cannot apply this route's rules. An empty
+ * editing canvas still requires a reference before submission. A selected
+ * canvas item does not become a reference during generation.
+ *
+ * Input and output image counts are subsets of aggregate counts. Animation
+ * repeats the image output contribution only, leaving the prompt, source
+ * images and reasoning allowance counted once per request.
  */
 export function estimateCreativeTokenBuckets(
   input: CreativeCostEstimateInput,
-  reserveUpperBound = false,
-): CreativeTokenBucketEstimate {
-  const modelName = normalizeModelFamily(input.option?.model ?? '')
-  const textTokens = estimatePromptTextTokens(input.prompt)
-  let refCount = input.operation === 'generate' ? 0 : Math.max(0, input.referenceCount)
-  if ((input.operation === 'edit' || input.operation === 'inpaint') && refCount === 0) {
-    refCount = 1
+): CreativeTokenBucketEstimate | null {
+  const rule = input.option?.pricing?.token_estimation
+  if (rule?.version !== 1 || !rule.thinking_tokens || !rule.default_size || !rule.default_quality) {
+    return null
   }
-  if (input.operation === 'inpaint') {
-    refCount += 1
+  const perFrame = estimateSingleImageOutputTokens(rule, input)
+  if (!perFrame || !Number.isFinite(perFrame) || perFrame < 0) return null
+  const textTokens = estimatePromptTextTokens(input.prompt, rule.min_prompt_tokens)
+  // Editing requires at least one source before the server will accept
+  // the request. Inpainting additionally transmits a separate mask image.
+  let refCount = input.operation === 'generate' ? 0 : Math.max(1, input.referenceCount)
+  if (input.operation === 'inpaint') refCount += 1
+  const perRef =
+    input.imageSize.trim() === '512'
+      ? (rule.reference_tokens_512 ?? rule.reference_tokens)
+      : rule.reference_tokens
+  const imageInputTokens = refCount * perRef
+  const imageOutputTokens =
+    perFrame * (input.outputFormat === 'gif' ? Math.max(1, input.frameCount) : 1)
+  const level = input.thinkingLevel.trim().toLowerCase()
+  // New levels inherit the server's generic reasoning allowance. A model
+  // without a thinking control contributes no extra output tokens.
+  const reasoning =
+    level && level !== 'none' ? (rule.thinking_tokens[level] ?? rule.thinking_tokens.default) : 0
+  if (![textTokens, imageInputTokens, imageOutputTokens, reasoning].every(Number.isFinite)) {
+    return null
   }
-  let perRefTokens = OPENAI_REFERENCE_IMAGE_TOKENS
-  if (isGeminiFamily(modelName)) {
-    perRefTokens =
-      input.imageSize.trim() === '512' ? GEMINI_512_REFERENCE_TOKENS : GEMINI_REFERENCE_IMAGE_TOKENS
-  }
-  const imageInputTokens = refCount * perRefTokens
-  const imageOutputTokens = estimateSingleImageOutputTokens(modelName, input, reserveUpperBound)
-  const thinkingTokens = estimateThinkingOutputTokens(input.thinkingLevel)
-
   return {
     inputTokens: textTokens + imageInputTokens,
-    outputTokens: imageOutputTokens + thinkingTokens,
+    outputTokens: imageOutputTokens + reasoning,
     imageInputTokens,
     imageOutputTokens,
   }
@@ -667,24 +605,30 @@ export function estimateCreativeTokenBuckets(
 
 /**
  * estimateCreativeCostUSD computes the user-effective USD estimate for image,
- * per_request, or token pricing modes, returning null when no model is selected.
+ * per_request, or token pricing modes. No selection or an unreadable token
+ * rule yields null, distinct from an explicitly free price.
+ *
+ * The browser receives rates with multipliers already applied. It subtracts
+ * image subsets before charging text and only inherits a text rate when
+ * the corresponding image rate is absent. Fixed image pricing still follows
+ * the exact size, billing tier and legacy price fields in order.
  */
-export function estimateCreativeCostUSD(
-  input: CreativeCostEstimateInput,
-  reserveUpperBound = false,
-): number | null {
+export function estimateCreativeCostUSD(input: CreativeCostEstimateInput): number | null {
   const option = input.option
   if (!option) return null
   const mode = resolveEffectivePricingMode(option)
   const pricing = option.pricing
 
   if (mode === 'token' && pricing) {
-    const buckets = estimateCreativeTokenBuckets(input, reserveUpperBound)
+    const buckets = estimateCreativeTokenBuckets(input)
+    if (!buckets) return null
     const textInputTokens = Math.max(0, buckets.inputTokens - buckets.imageInputTokens)
     const textOutputTokens = Math.max(0, buckets.outputTokens - buckets.imageOutputTokens)
 
     const inPer1M = Math.max(0, pricing.input_price_per_1m ?? 0)
     const outPer1M = Math.max(0, pricing.output_price_per_1m ?? 0)
+    // Explicit zero image rates stay free. Only missing rates inherit the
+    // text rate of the corresponding modality direction.
     const imgInPer1M =
       pricing.image_input_price_per_1m !== undefined
         ? Math.max(0, pricing.image_input_price_per_1m)
@@ -694,6 +638,7 @@ export function estimateCreativeCostUSD(
         ? Math.max(0, pricing.image_output_price_per_1m)
         : outPer1M
 
+    // The catalog quotes charges per million tokens.
     return (
       (textInputTokens * inPer1M +
         buckets.imageInputTokens * imgInPer1M +
@@ -709,14 +654,27 @@ export function estimateCreativeCostUSD(
 
   const frames = input.outputFormat === 'gif' ? Math.max(1, input.frameCount) : 1
   const sizeKey = input.imageSize.trim()
+  const sourceCost = (pricing?.input_price_per_image ?? 0) * input.referenceCount
+  if (pricing?.image_prices_by_quality) {
+    const quality =
+      input.quality && input.quality !== 'auto'
+        ? input.quality
+        : input.operation === 'edit'
+          ? 'medium'
+          : 'low'
+    const price = pricing.image_prices_by_quality[quality]?.[sizeKey.toUpperCase()]
+    return price === undefined ? null : price + sourceCost
+  }
   if (pricing?.image_prices) {
     if (sizeKey && pricing.image_prices[sizeKey] !== undefined) {
-      return pricing.image_prices[sizeKey] * frames
+      return pricing.image_prices[sizeKey] * frames + sourceCost
     }
     const tier = classifyImageBillingTier(sizeKey)
     if (pricing.image_prices[tier] !== undefined) {
-      return pricing.image_prices[tier] * frames
+      return pricing.image_prices[tier] * frames + sourceCost
     }
+    // A missing 512 entry inherits the 1K tier before the flat price,
+    // matching the server's fixed image card lookup.
     if (tier === '512' && pricing.image_prices['1K'] !== undefined) {
       return pricing.image_prices['1K'] * frames
     }
@@ -725,6 +683,8 @@ export function estimateCreativeCostUSD(
     }
   }
 
+  // Legacy responses may omit the structured price map. Keep the fixed-size
+  // fields available to those older catalogs.
   const classified = classifyImageBillingTier(sizeKey)
   let unitPrice: number
   switch (classified) {

@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/TokenFlux/TokenRouter/ent/creativerun"
 	"github.com/TokenFlux/TokenRouter/internal/billing"
+	"github.com/TokenFlux/TokenRouter/internal/billing/pricing"
 )
 
 // CreativeRunCreate is the builder for creating a CreativeRun entity.
@@ -241,6 +242,12 @@ func (_c *CreativeRunCreate) SetNillableRequestedOutputCount(v *int) *CreativeRu
 	return _c
 }
 
+// SetImagePricing sets the "image_pricing" field.
+func (_c *CreativeRunCreate) SetImagePricing(v *pricing.ImageUsage) *CreativeRunCreate {
+	_c.mutation.SetImagePricing(v)
+	return _c
+}
+
 // SetImageSize sets the "image_size" field.
 func (_c *CreativeRunCreate) SetImageSize(v string) *CreativeRunCreate {
 	_c.mutation.SetImageSize(v)
@@ -437,6 +444,20 @@ func (_c *CreativeRunCreate) SetPlanGroupRateMultiplierEnabled(v bool) *Creative
 func (_c *CreativeRunCreate) SetNillablePlanGroupRateMultiplierEnabled(v *bool) *CreativeRunCreate {
 	if v != nil {
 		_c.SetPlanGroupRateMultiplierEnabled(*v)
+	}
+	return _c
+}
+
+// SetUsageSource sets the "usage_source" field.
+func (_c *CreativeRunCreate) SetUsageSource(v string) *CreativeRunCreate {
+	_c.mutation.SetUsageSource(v)
+	return _c
+}
+
+// SetNillableUsageSource sets the "usage_source" field if the given value is not nil.
+func (_c *CreativeRunCreate) SetNillableUsageSource(v *string) *CreativeRunCreate {
+	if v != nil {
+		_c.SetUsageSource(*v)
 	}
 	return _c
 }
@@ -1103,6 +1124,11 @@ func (_c *CreativeRunCreate) check() error {
 	if _, ok := _c.mutation.PlanGroupRateMultiplierEnabled(); !ok {
 		return &ValidationError{Name: "plan_group_rate_multiplier_enabled", err: errors.New(`ent: missing required field "CreativeRun.plan_group_rate_multiplier_enabled"`)}
 	}
+	if v, ok := _c.mutation.UsageSource(); ok {
+		if err := creativerun.UsageSourceValidator(v); err != nil {
+			return &ValidationError{Name: "usage_source", err: fmt.Errorf(`ent: validator failed for field "CreativeRun.usage_source": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.InputTokens(); !ok {
 		return &ValidationError{Name: "input_tokens", err: errors.New(`ent: missing required field "CreativeRun.input_tokens"`)}
 	}
@@ -1260,6 +1286,10 @@ func (_c *CreativeRunCreate) createSpec() (*CreativeRun, *sqlgraph.CreateSpec) {
 		_spec.SetField(creativerun.FieldRequestedOutputCount, field.TypeInt, value)
 		_node.RequestedOutputCount = value
 	}
+	if value, ok := _c.mutation.ImagePricing(); ok {
+		_spec.SetField(creativerun.FieldImagePricing, field.TypeJSON, value)
+		_node.ImagePricing = value
+	}
 	if value, ok := _c.mutation.ImageSize(); ok {
 		_spec.SetField(creativerun.FieldImageSize, field.TypeString, value)
 		_node.ImageSize = value
@@ -1323,6 +1353,10 @@ func (_c *CreativeRunCreate) createSpec() (*CreativeRun, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.PlanGroupRateMultiplierEnabled(); ok {
 		_spec.SetField(creativerun.FieldPlanGroupRateMultiplierEnabled, field.TypeBool, value)
 		_node.PlanGroupRateMultiplierEnabled = value
+	}
+	if value, ok := _c.mutation.UsageSource(); ok {
+		_spec.SetField(creativerun.FieldUsageSource, field.TypeString, value)
+		_node.UsageSource = &value
 	}
 	if value, ok := _c.mutation.InputTokens(); ok {
 		_spec.SetField(creativerun.FieldInputTokens, field.TypeInt, value)
@@ -1722,6 +1756,24 @@ func (u *CreativeRunUpsert) AddRequestedOutputCount(v int) *CreativeRunUpsert {
 	return u
 }
 
+// SetImagePricing sets the "image_pricing" field.
+func (u *CreativeRunUpsert) SetImagePricing(v *pricing.ImageUsage) *CreativeRunUpsert {
+	u.Set(creativerun.FieldImagePricing, v)
+	return u
+}
+
+// UpdateImagePricing sets the "image_pricing" field to the value that was provided on create.
+func (u *CreativeRunUpsert) UpdateImagePricing() *CreativeRunUpsert {
+	u.SetExcluded(creativerun.FieldImagePricing)
+	return u
+}
+
+// ClearImagePricing clears the value of the "image_pricing" field.
+func (u *CreativeRunUpsert) ClearImagePricing() *CreativeRunUpsert {
+	u.SetNull(creativerun.FieldImagePricing)
+	return u
+}
+
 // SetImageSize sets the "image_size" field.
 func (u *CreativeRunUpsert) SetImageSize(v string) *CreativeRunUpsert {
 	u.Set(creativerun.FieldImageSize, v)
@@ -1971,6 +2023,24 @@ func (u *CreativeRunUpsert) SetPlanGroupRateMultiplierEnabled(v bool) *CreativeR
 // UpdatePlanGroupRateMultiplierEnabled sets the "plan_group_rate_multiplier_enabled" field to the value that was provided on create.
 func (u *CreativeRunUpsert) UpdatePlanGroupRateMultiplierEnabled() *CreativeRunUpsert {
 	u.SetExcluded(creativerun.FieldPlanGroupRateMultiplierEnabled)
+	return u
+}
+
+// SetUsageSource sets the "usage_source" field.
+func (u *CreativeRunUpsert) SetUsageSource(v string) *CreativeRunUpsert {
+	u.Set(creativerun.FieldUsageSource, v)
+	return u
+}
+
+// UpdateUsageSource sets the "usage_source" field to the value that was provided on create.
+func (u *CreativeRunUpsert) UpdateUsageSource() *CreativeRunUpsert {
+	u.SetExcluded(creativerun.FieldUsageSource)
+	return u
+}
+
+// ClearUsageSource clears the value of the "usage_source" field.
+func (u *CreativeRunUpsert) ClearUsageSource() *CreativeRunUpsert {
+	u.SetNull(creativerun.FieldUsageSource)
 	return u
 }
 
@@ -2707,6 +2777,27 @@ func (u *CreativeRunUpsertOne) UpdateRequestedOutputCount() *CreativeRunUpsertOn
 	})
 }
 
+// SetImagePricing sets the "image_pricing" field.
+func (u *CreativeRunUpsertOne) SetImagePricing(v *pricing.ImageUsage) *CreativeRunUpsertOne {
+	return u.Update(func(s *CreativeRunUpsert) {
+		s.SetImagePricing(v)
+	})
+}
+
+// UpdateImagePricing sets the "image_pricing" field to the value that was provided on create.
+func (u *CreativeRunUpsertOne) UpdateImagePricing() *CreativeRunUpsertOne {
+	return u.Update(func(s *CreativeRunUpsert) {
+		s.UpdateImagePricing()
+	})
+}
+
+// ClearImagePricing clears the value of the "image_pricing" field.
+func (u *CreativeRunUpsertOne) ClearImagePricing() *CreativeRunUpsertOne {
+	return u.Update(func(s *CreativeRunUpsert) {
+		s.ClearImagePricing()
+	})
+}
+
 // SetImageSize sets the "image_size" field.
 func (u *CreativeRunUpsertOne) SetImageSize(v string) *CreativeRunUpsertOne {
 	return u.Update(func(s *CreativeRunUpsert) {
@@ -2998,6 +3089,27 @@ func (u *CreativeRunUpsertOne) SetPlanGroupRateMultiplierEnabled(v bool) *Creati
 func (u *CreativeRunUpsertOne) UpdatePlanGroupRateMultiplierEnabled() *CreativeRunUpsertOne {
 	return u.Update(func(s *CreativeRunUpsert) {
 		s.UpdatePlanGroupRateMultiplierEnabled()
+	})
+}
+
+// SetUsageSource sets the "usage_source" field.
+func (u *CreativeRunUpsertOne) SetUsageSource(v string) *CreativeRunUpsertOne {
+	return u.Update(func(s *CreativeRunUpsert) {
+		s.SetUsageSource(v)
+	})
+}
+
+// UpdateUsageSource sets the "usage_source" field to the value that was provided on create.
+func (u *CreativeRunUpsertOne) UpdateUsageSource() *CreativeRunUpsertOne {
+	return u.Update(func(s *CreativeRunUpsert) {
+		s.UpdateUsageSource()
+	})
+}
+
+// ClearUsageSource clears the value of the "usage_source" field.
+func (u *CreativeRunUpsertOne) ClearUsageSource() *CreativeRunUpsertOne {
+	return u.Update(func(s *CreativeRunUpsert) {
+		s.ClearUsageSource()
 	})
 }
 
@@ -3964,6 +4076,27 @@ func (u *CreativeRunUpsertBulk) UpdateRequestedOutputCount() *CreativeRunUpsertB
 	})
 }
 
+// SetImagePricing sets the "image_pricing" field.
+func (u *CreativeRunUpsertBulk) SetImagePricing(v *pricing.ImageUsage) *CreativeRunUpsertBulk {
+	return u.Update(func(s *CreativeRunUpsert) {
+		s.SetImagePricing(v)
+	})
+}
+
+// UpdateImagePricing sets the "image_pricing" field to the value that was provided on create.
+func (u *CreativeRunUpsertBulk) UpdateImagePricing() *CreativeRunUpsertBulk {
+	return u.Update(func(s *CreativeRunUpsert) {
+		s.UpdateImagePricing()
+	})
+}
+
+// ClearImagePricing clears the value of the "image_pricing" field.
+func (u *CreativeRunUpsertBulk) ClearImagePricing() *CreativeRunUpsertBulk {
+	return u.Update(func(s *CreativeRunUpsert) {
+		s.ClearImagePricing()
+	})
+}
+
 // SetImageSize sets the "image_size" field.
 func (u *CreativeRunUpsertBulk) SetImageSize(v string) *CreativeRunUpsertBulk {
 	return u.Update(func(s *CreativeRunUpsert) {
@@ -4255,6 +4388,27 @@ func (u *CreativeRunUpsertBulk) SetPlanGroupRateMultiplierEnabled(v bool) *Creat
 func (u *CreativeRunUpsertBulk) UpdatePlanGroupRateMultiplierEnabled() *CreativeRunUpsertBulk {
 	return u.Update(func(s *CreativeRunUpsert) {
 		s.UpdatePlanGroupRateMultiplierEnabled()
+	})
+}
+
+// SetUsageSource sets the "usage_source" field.
+func (u *CreativeRunUpsertBulk) SetUsageSource(v string) *CreativeRunUpsertBulk {
+	return u.Update(func(s *CreativeRunUpsert) {
+		s.SetUsageSource(v)
+	})
+}
+
+// UpdateUsageSource sets the "usage_source" field to the value that was provided on create.
+func (u *CreativeRunUpsertBulk) UpdateUsageSource() *CreativeRunUpsertBulk {
+	return u.Update(func(s *CreativeRunUpsert) {
+		s.UpdateUsageSource()
+	})
+}
+
+// ClearUsageSource clears the value of the "usage_source" field.
+func (u *CreativeRunUpsertBulk) ClearUsageSource() *CreativeRunUpsertBulk {
+	return u.Update(func(s *CreativeRunUpsert) {
+		s.ClearUsageSource()
 	})
 }
 

@@ -186,15 +186,12 @@ export function getAntigravityTierId(
 
 /**
  * resolveAntigravityPlanType maps live usage tier observations, saved plan_type
- * credentials, legacy load_code_assist metadata, or parent plans into the
+ * credentials or legacy load_code_assist metadata into the
  * normalized subscription label consumed by PlatformTypeBadge. Non-Antigravity
  * rows, unknown markers, and missing metadata return undefined.
  */
 export function resolveAntigravityPlanType(
-  provider:
-    | (Pick<Provider, 'platform' | 'credentials' | 'extra'> & { parent_plan_type?: string })
-    | null
-    | undefined,
+  provider: Pick<Provider, 'platform' | 'credentials' | 'extra'> | null | undefined,
   observedUsage?: Pick<ProviderUsageInfo, 'subscription_tier' | 'subscription_tier_raw'> | null,
 ): string | undefined {
   if (!provider || provider.platform !== 'antigravity') return undefined
@@ -216,8 +213,7 @@ export function resolveAntigravityPlanType(
     mapRawTier(observedUsage?.subscription_tier_raw) ||
     mapRawTier(observedUsage?.subscription_tier) ||
     mapRawTier((provider.credentials as Record<string, unknown> | undefined)?.plan_type) ||
-    mapRawTier(getAntigravityTierId(provider)) ||
-    mapRawTier(provider.parent_plan_type)
+    mapRawTier(getAntigravityTierId(provider))
   )
 }
 
@@ -244,7 +240,7 @@ export function getAntigravityTierLabelKey(tierId: string | null): string | null
 export function getAntigravityTierBadgeClass(tierId: string | null): string {
   switch (tierId) {
     case 'free-tier':
-      return 'bg-surface-strong text-gray-600 dark:text-dark-200'
+      return 'bg-surface-badge text-gray-600 dark:text-dark-200'
     case 'g1-pro-tier':
       return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
     case 'g1-ultra-tier':

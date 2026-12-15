@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"github.com/TokenFlux/TokenRouter/ent/creativerun"
 	"github.com/TokenFlux/TokenRouter/internal/billing"
+	"github.com/TokenFlux/TokenRouter/internal/billing/pricing"
 )
 
 // CreativeRun is the model entity for the CreativeRun schema.
@@ -57,6 +58,8 @@ type CreativeRun struct {
 	Operation string `json:"operation,omitempty"`
 	// RequestedOutputCount holds the value of the "requested_output_count" field.
 	RequestedOutputCount int `json:"requested_output_count,omitempty"`
+	// ImagePricing holds the value of the "image_pricing" field.
+	ImagePricing *pricing.ImageUsage `json:"image_pricing,omitempty"`
 	// ImageSize holds the value of the "image_size" field.
 	ImageSize string `json:"image_size,omitempty"`
 	// AspectRatio holds the value of the "aspect_ratio" field.
@@ -89,6 +92,8 @@ type CreativeRun struct {
 	BalanceRateMultiplier float64 `json:"balance_rate_multiplier,omitempty"`
 	// PlanGroupRateMultiplierEnabled holds the value of the "plan_group_rate_multiplier_enabled" field.
 	PlanGroupRateMultiplierEnabled bool `json:"plan_group_rate_multiplier_enabled,omitempty"`
+	// UsageSource holds the value of the "usage_source" field.
+	UsageSource *string `json:"usage_source,omitempty"`
 	// InputTokens holds the value of the "input_tokens" field.
 	InputTokens int `json:"input_tokens,omitempty"`
 	// OutputTokens holds the value of the "output_tokens" field.
@@ -141,7 +146,7 @@ func (*CreativeRun) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case creativerun.FieldSubscriptionHoldAllocations:
+		case creativerun.FieldImagePricing, creativerun.FieldSubscriptionHoldAllocations:
 			values[i] = new([]byte)
 		case creativerun.FieldPlanGroupRateMultiplierEnabled, creativerun.FieldAllowanceReserved:
 			values[i] = new(sql.NullBool)
@@ -149,7 +154,7 @@ func (*CreativeRun) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullFloat64)
 		case creativerun.FieldID, creativerun.FieldFrameCount, creativerun.FieldFrameDurationMs, creativerun.FieldUserID, creativerun.FieldGroupID, creativerun.FieldAPIKeyID, creativerun.FieldProviderID, creativerun.FieldRequestedOutputCount, creativerun.FieldInputTokens, creativerun.FieldOutputTokens, creativerun.FieldCacheReadTokens, creativerun.FieldImageInputTokens, creativerun.FieldImageOutputTokens, creativerun.FieldImageCacheReadTokens, creativerun.FieldAttemptCount, creativerun.FieldSettlementAttemptCount, creativerun.FieldReleaseAttemptCount, creativerun.FieldVersion:
 			values[i] = new(sql.NullInt64)
-		case creativerun.FieldRunID, creativerun.FieldWorkspaceID, creativerun.FieldPlatform, creativerun.FieldModel, creativerun.FieldRequestedModel, creativerun.FieldPricingMode, creativerun.FieldBillingModel, creativerun.FieldUpstreamModel, creativerun.FieldServiceTier, creativerun.FieldOperation, creativerun.FieldImageSize, creativerun.FieldAspectRatio, creativerun.FieldResponseMimeType, creativerun.FieldPromptHash, creativerun.FieldRequestFingerprint, creativerun.FieldIdempotencyKey, creativerun.FieldStatus, creativerun.FieldErrorCode, creativerun.FieldErrorMessage, creativerun.FieldReleaseTargetStatus, creativerun.FieldProvisioningPhase, creativerun.FieldLastReconcileError:
+		case creativerun.FieldRunID, creativerun.FieldWorkspaceID, creativerun.FieldPlatform, creativerun.FieldModel, creativerun.FieldRequestedModel, creativerun.FieldPricingMode, creativerun.FieldBillingModel, creativerun.FieldUpstreamModel, creativerun.FieldServiceTier, creativerun.FieldOperation, creativerun.FieldImageSize, creativerun.FieldAspectRatio, creativerun.FieldResponseMimeType, creativerun.FieldPromptHash, creativerun.FieldRequestFingerprint, creativerun.FieldIdempotencyKey, creativerun.FieldStatus, creativerun.FieldUsageSource, creativerun.FieldErrorCode, creativerun.FieldErrorMessage, creativerun.FieldReleaseTargetStatus, creativerun.FieldProvisioningPhase, creativerun.FieldLastReconcileError:
 			values[i] = new(sql.NullString)
 		case creativerun.FieldCreatedAt, creativerun.FieldUpdatedAt, creativerun.FieldProviderResultRecordedAt, creativerun.FieldNextReconcileAt, creativerun.FieldStartedAt, creativerun.FieldCompletedAt, creativerun.FieldCancelledAt:
 			values[i] = new(sql.NullTime)
@@ -290,6 +295,14 @@ func (_m *CreativeRun) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.RequestedOutputCount = int(value.Int64)
 			}
+		case creativerun.FieldImagePricing:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field image_pricing", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.ImagePricing); err != nil {
+					return fmt.Errorf("unmarshal field image_pricing: %w", err)
+				}
+			}
 		case creativerun.FieldImageSize:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field image_size", values[i])
@@ -390,6 +403,13 @@ func (_m *CreativeRun) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field plan_group_rate_multiplier_enabled", values[i])
 			} else if value.Valid {
 				_m.PlanGroupRateMultiplierEnabled = value.Bool
+			}
+		case creativerun.FieldUsageSource:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field usage_source", values[i])
+			} else if value.Valid {
+				_m.UsageSource = new(string)
+				*_m.UsageSource = value.String
 			}
 		case creativerun.FieldInputTokens:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -629,6 +649,9 @@ func (_m *CreativeRun) String() string {
 	builder.WriteString("requested_output_count=")
 	builder.WriteString(fmt.Sprintf("%v", _m.RequestedOutputCount))
 	builder.WriteString(", ")
+	builder.WriteString("image_pricing=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ImagePricing))
+	builder.WriteString(", ")
 	builder.WriteString("image_size=")
 	builder.WriteString(_m.ImageSize)
 	builder.WriteString(", ")
@@ -682,6 +705,11 @@ func (_m *CreativeRun) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("plan_group_rate_multiplier_enabled=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PlanGroupRateMultiplierEnabled))
+	builder.WriteString(", ")
+	if v := _m.UsageSource; v != nil {
+		builder.WriteString("usage_source=")
+		builder.WriteString(*v)
+	}
 	builder.WriteString(", ")
 	builder.WriteString("input_tokens=")
 	builder.WriteString(fmt.Sprintf("%v", _m.InputTokens))

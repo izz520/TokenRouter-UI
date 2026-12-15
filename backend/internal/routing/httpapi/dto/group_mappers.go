@@ -15,6 +15,8 @@ import (
 // caller.
 
 // GroupFromRoutingBase maps a nonnil routing group into user-visible fields.
+// The display preference travels with each group, including those embedded
+// in key and usage rows, independently of the numeric billing rate.
 // It allocates Models and effective AllowedProtocols slices, while
 // model/protocol maps, reasoning mappings, and fallback pointers retain
 // source storage. Treat those retained values as read-only during response
@@ -28,6 +30,7 @@ func GroupFromRoutingBase(g *routing.Group) Group {
 		Description:                     g.Description,
 		DisplayBrand:                    g.DisplayBrand,
 		RateMultiplier:                  g.RateMultiplier,
+		HideRateMultiplier:              g.RoutingPolicy.FeaturesConfig.HideRateMultiplier(),
 		IsExclusive:                     g.IsExclusive,
 		Status:                          g.Status,
 		SessionIsolationEnabled:         g.SessionIsolationEnabled,
@@ -65,9 +68,11 @@ func AdminGroupFromRouting[A any](g *routing.Group) *AdminGroup[A] {
 		return nil
 	}
 	out := &AdminGroup[A]{
+		DefaultImageModel:              g.DefaultImageModel,
 		Localization:                   routing.GroupLocalization(routing.GroupContent(g)),
 		Group:                          GroupFromRoutingBase(g),
 		ForceOpenAIFast:                g.ForceOpenAIFast,
+		OpenAIPersistentEnabled:        g.AllowsOpenAIPersistent(),
 		OpenAIFastPolicy:               g.EffectiveOpenAIFastPolicy(),
 		OpenAIFastAllowedTiers:         g.EffectiveOpenAIFastAllowedTiers(),
 		OpenAIFastDisallowedAction:     g.EffectiveOpenAIFastDisallowedAction(),
