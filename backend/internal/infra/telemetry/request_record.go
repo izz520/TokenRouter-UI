@@ -53,6 +53,10 @@ type RequestAttempt struct {
 
 	StartedAt *time.Time `json:"started_at,omitempty"` // observed exchange dispatch time
 
+	// bridgeCompression is private dispatch state for HTTP-backed socket turns
+	// without a stage collector. Only failures materialize it into diagnostics.
+	bridgeCompression *RequestCompression
+
 	// FailureTimings retains bounded connection and failure-stage observations for an
 	// unsuccessful exchange. A usage-producing attempt stores its performance on usage.
 	FailureTimings map[string]int64 `json:"failure_timings,omitempty"`
@@ -235,21 +239,6 @@ func UpdateRequest(ctx context.Context, update func(*RequestRecord)) {
 	if capture.observe != nil {
 		capture.observe(cloneRequestRecord(capture.record))
 	}
-}
-
-// UpdateRequestForID invokes update when the captured RequestID exactly
-// equals id and reports that match. Missing captures and mismatched IDs
-// return false; matched callbacks follow UpdateRequest's lock, non-reentry,
-// and versioning rules even when they make no change.
-func UpdateRequestForID(ctx context.Context, id string, update func(*RequestRecord)) bool {
-	matched := false
-	UpdateRequest(ctx, func(record *RequestRecord) {
-		if record.RequestID == id {
-			matched = true
-			update(record)
-		}
-	})
-	return matched
 }
 
 // AddRequestAlias adds kind with its trimmed value when that value is valid

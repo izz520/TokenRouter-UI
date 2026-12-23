@@ -27,9 +27,9 @@
 | `/v1`，以及裸 `/models`、`/responses` 等兼容别名 | Anthropic Messages、OpenAI Responses/Chat/Embeddings、图片、视频、模型列表和用量 | 进入统一文本、媒体和模型入口，选号后按实际提供商执行 |
 | `/v1beta` | Gemini 原生模型、生成、流式生成和 token 统计 | 按 Google 方式认证后进入 `GeminiNativeHandler` 或 `ModelsHandler` |
 | `/antigravity/v1`、`/antigravity/v1beta` | 限定 Antigravity 平台的 Claude 和 Gemini 专用入口 | 在上下文写入强制平台，再走通用 handler 和调度 |
-| `/backend-api/codex` | Codex/ChatGPT 风格的 Responses、Realtime 和 sideband | `OpenAITextHandler`、`ResponsesWSHandler` 和 `LiveHandler`，部分路径有专用认证与路由限制 |
+| `/backend-api/codex` | Codex/ChatGPT 风格的 Responses 与 Alpha Search | `TextHandler`、`ResponsesWSHandler` 和 `AuxiliaryHandler`，部分路径有专用认证与路由限制 |
 
-- `/v1/messages`、`/v1/responses` 和 `/v1/chat/completions` 共用文本提供商循环；HTTP 路由层不看分组平台，选号后按实际提供商所属平台执行单次调用。媒体、WS 和 Live 各自管理资源生命周期。
+- `/v1/messages`、`/v1/responses` 和 `/v1/chat/completions` 共用文本提供商循环；HTTP 路由层不看分组平台，选号后按实际提供商所属平台执行单次调用。媒体与 WS 各自管理资源生命周期。
 - `/antigravity/*` 附加的强制平台过滤在分组回退后仍然生效。
 - `/v1/sub2api/billing` 返回普通 `404`，请求在路由层结束，不进入 API Key 的非消费请求分支。
 
@@ -82,8 +82,8 @@
 5. 模型权限、分组白名单和提供商资格按逐层解析后的对应层模型名判断，客户端别名与最终路由模型区分处理。
 6. 统一文本入口与 Gemini 生成动作在选定提供商后（每次换号重检，Responses WS 每轮同检）依次执行查价与费用保护：
    - 计费模型查价：缺价直接返回本地错误，手动零价放行，见[缺价处理](../domains/routing_and_billing.md#missing_model_pricing)。
-   - 对话费用保护与 Redis 并发软预占：单次超限或额度不足立即中止请求且不切换提供商，见[对话费用保护与并发软预占](../domains/routing_and_billing.md#chat_cost_guard)。
-7. 上游成功后才递增 RPM 软计数并安排用量结算；费用软预占随完成任务交接给后台 worker，并在余额缓存同步扣减后再释放，本地拦截、内容拒绝和上游失败分记各自审计与运维记录。
+   - 对话和明确生图的 API 在转发前按操作选择一次估算。每次换号覆盖同一份 Redis 软预占，长请求与完成队列持续续期。上限或额度拒绝直接终止，详见[API 请求费用保护](../domains/routing_and_billing.md#api_cost_guard)。创作台执行器沿用任务持久化预占。
+7. 上游成功后才递增 RPM 软计数并安排用量结算；费用软预占随完成任务交接给后台 worker，由本地请求或轮次 ID 关联。普通请求与创作台共用付款人资金协调入口，按[资金分配规则](../domains/routing_and_billing.md#usage_settlement)保护其他在途请求，余额缓存同步后即释放普通请求预占，本地拦截、内容拒绝和上游失败分记各自审计与运维记录。
 8. HTTP 200 内的失败事件按实际状态执行提供商策略；HTTP 转换或 WS 桥已执行的健康策略经 `AppliedOpenAIResponseEffects` 传给输出端复用，未传入时由输出端执行终态策略；HTTP 提交、重试窗口与实际输出分开记录。
 9. 响应模型别名恢复仅修改协议元数据，正文原样保留；工具恢复状态按请求与 turn 持有（WS 会话更新时，在途 turn 保持自身状态）。
 
@@ -91,8 +91,10 @@
 
 | 模块 | 职责边界 |
 | --- | --- |
-| `gateway/httpapi`、`gateway/ws`、`gateway/live` | HTTP/WS/Live 协议适配、同步写入与 Flush、连接与 turn 生命周期 |
-| `gateway/text`、`gateway/forward` | 文本提供商切换循环、计数预检、通用请求准备与转换策略 |
+| `gateway/httpapi`、`gateway/ws` | HTTP/WS 协议适配、同步写入与 Flush、连接与 turn 生命周期 |
+| `gateway/conversation`、`gateway/counting`、`gateway/execution` | 对话提供商切换循环、计数预检、请求准备与转换策略 |
+| `gateway/generation`、`gateway/image`、`gateway/video` | 生成的选择与恢复、图片收据、视频任务归属与完成认领 |
+| `gateway/audio`、`gateway/realtime`、`gateway/embedding`、`gateway/search` | 语音、实时会话、向量和搜索的资源管理和计量 |
 | `gateway/requeststate`、`gateway/modeltrace` | 报文副本、规范化结果、执行提示、路由状态与响应模型恢复链 |
 | `gateway/provider`、`upstream`、`protocol/{ir,codec,convert}` | 平台凭据与出站策略、上游单次交换、纯协议转换管线 |
 | `gateway/completion`、`gateway/searchtools`、`gateway/moderationflow` | 幂等完成结算、工具模拟与审核完成编排 |
@@ -100,11 +102,11 @@
 
 运行时关键不变量：
 
-- 单一故障转移循环：跨协议文本共用唯一提供商切换循环；平台单次交换、单步协议转换和 Compact 错误恢复在当前提供商内完成，不重入外层切换循环。
+- 故障转移边界：Messages、Responses、Chat、Gemini 生成动作共用一个提供商切换循环；平台单次交换、单步协议转换和 Compact 错误恢复在当前提供商内完成，不重入外层切换循环。
 - 尝试级状态隔离：每次 attempt 创建独立状态（如图片意图提示在分组改写后重判，不跨尝试残留）。分组在读写时均复制，后续 attempt 绑定新分组而不改写先前快照；telemetry 只保存关联观测信息。
-- Messages 身份解析时机：选号前解析 Claude Code、版本和 Thinking 身份，选号后再执行平台专有策略、warmup 拦截和串行队列。
+- Messages 标准和 Antigravity 专用入口共用会话哈希、隔离和缓存身份规则，专用入口通过平台过滤限制候选。选号前解析 Claude Code、版本和 Thinking 身份，选号后再执行平台专有策略、warmup 拦截和串行队列。
 - 共享资源与释放：用户槽绑定等待前请求 context（取消即释放），图片本地限流保留独立等待、拒绝和作用域；Responses 失效密文在 HTTP 与 WS 间共享会话存储和 TTL，HTTP 转 WS 时沿用已解析的模型映射与请求变换。
-- WS 连接池与停机屏障：WS 连接池首次使用时懒启动，关闭屏障保证退出后无法重建；Grok、Live 与 WS 共用拨号器，Agent Identity 凭据失效同步作用于该池；WS 每轮读取在线参数快照（管理端可覆盖进程默认值）。
+- WS 连接池与停机屏障：WS 连接池首次使用时懒启动，关闭屏障保证退出后无法重建；Grok 与 WS 共用拨号器，Agent Identity 凭据失效同步作用于该池；WS 每轮读取在线参数快照（管理端可覆盖进程默认值）。
 
 <a id="apikey_authentication"></a>
 ## 认证与准入
@@ -121,7 +123,7 @@
 2. 从认证缓存或仓储加载 Key、User、Group、Team 及复合映射；加载失败区分不存在、过载、团队生命周期异常和内部错误。
 3. 每次检查 Key 禁用状态、团队 Key 生命周期、成员限额、IP 规则，以及用户是否存在和启用。
 4. 普通 Key 须绑定分组（历史未绑定返回 `GROUP_REQUIRED`）；复合 Key 按请求模型匹配映射生成普通 Key 视图；随后校验最终分组可用性、用户权限并执行 Key 级模型重定向。
-5. 确认分组与提供商成员关系明确；按 `auto`、`subscription` 或 `balance` 确定资金来源，消费入口检查 Key 过期与配额、订阅窗口限额或余额；指定订阅不可用、额度不足或不覆盖最终分组时直接拒绝。
+5. 确认分组与提供商成员关系明确；按 `auto`、`subscription` 或 `balance` 确定资金来源，消费入口检查 Key 过期与配额、订阅窗口限额或余额；指定订阅不可用、额度不足或不覆盖最终分组时直接拒绝。可用余额耗尽时检查钱包冻结，以及自动结算时适用订阅的临时占用。若释放后可以恢复准入，则提示稍后重试。
 6. 写入认证上下文，路由按最终分组 `allowed_protocols` 执行协议门禁后进入 handler；`last_used_at` 更新失败不阻断已认证请求。
 
 特殊入口与准入边界：
@@ -131,7 +133,7 @@
 | 协议门禁 | 普通 Key 不读请求体；复合 Key 在认证阶段预读正文放回并按前缀选组后走同一门禁。被禁协议按客户端协议返回 `403`（记 `LocalPolicyDenied`），在选号、重试、回退和结算前结束；Google 入口与通用入口错误检查顺序各自独立 |
 | Responses WS 后续轮次 | 拿到用户槽后、转发前直接回源复核 Key、用户、团队、成员限额、IP、WS 协议许可、Key 过期/总配额、当前订阅、余额和滚动限额。失败或资格失效时释槽并关闭连接，不用旧认证缓存或 Fast 刷新失败默认值放行。连接固定原 Key ID、owner、payer、team 和结算来源，凭据重建或付款/结算来源变更时要求重连；独立快照保证已放行轮次归属不变，已产生用量照常结算 |
 | 非消费与管理入口 | `/v1/usage` 和已有视频任务查询跳过消费准入（额度耗尽或过期仍可取回结果），身份、用户、团队、IP 与归属校验照常执行；用量查询保留指定订阅的失效状态。模型列表对复合 Key 无需选定单个分组，仍执行适用的 Key 额度、余额和订阅检查 |
-| 分组回退 | 无自动默认分组；分组不可用、客户端受限和无效请求仅回退至管理员显式配置目标，目标须重过用户、团队、协议、模型、订阅和资金检查。运行时重发有效 Key、分组、`RoutePlan` 和粘性预取，不改认证缓存；单请求回退次数有上限，已开始输出或已取消不重放 |
+| 分组回退 | 分组不可用或客户端受限时，准入阶段仅回退至显式配置目标。每次重新校验用户、团队、协议、模型、订阅与资金。准入结束后保持有效 Key、分组和路由稳定 |
 
 进入协议 handler 后的预处理顺序：
 
@@ -160,7 +162,7 @@ client_model
 
 - 保留客户端形态：仅在配置映射或同型号跨平台编码转换时改名，拼写、版本分隔符、日期和 effort 后缀保持原样；后续价格、缓存和健康状态使用各阶段确定的完整模型 ID。失败回退同步记录模型链，回退前后价格互不借用。
 - 每次尝试重构造：failover attempt 可按新提供商重构造请求，已解析的单跳映射只执行一次。模型列表从当前可路由目标反推别名；保存映射允许目标暂不可路由，实际请求时返回标准无提供商或无模型错误。
-- 路由计划：`routing.RoutePlan` 保存最终分组、入口协议、有效推理档位、Key 到分组模型链、白名单（`RestrictModels`、`RestrictionModelSource`）与计费模型来源。
+- 路由计划：`routing.RoutePlan` 保存最终分组、入口协议、选商前确定的[有效推理档位](../domains/routing_and_billing.md#group_reasoning_effort)、Key 到分组模型链、白名单（`RestrictModels`、`RestrictionModelSource`）与计费模型来源。
 - 尝试路由隔离：`AttemptRoute` 仅存请求内，在 fresh、数据库复核或 effort 策略改写后重算；提供商 `model_mapping` 与 `effort_model_mapping`（见[提供商组合映射](../domains/routing_and_billing.md#provider_effort_model_mapping)）调用时读取，不写回缓存。
 - 模型范围与通配符：提供商未配置模型范围或为空时，使用平台与认证类型默认目录；非空清单以清单为准，精确映射可引入自定义模型。末尾通配符参与匹配但不展示；手动 `*` 仍受协议、认证和端点硬能力约束。
 - 协议回退与冷却顺序：候选准入与模型冷却按"协议 -> 提供商状态 -> 模型窗口"顺序判断（窗口原始冷却、overages 可调度性与剩余时间分别计算）。`protocol_fallbacks` 为每个入口存有序目标数组：未配置自动匹配，空数组仅原生协议，非空数组限定转换目标；每个候选先试原生协议，再试已有单步转换。
@@ -181,6 +183,8 @@ client_model
 <a id="account_selection_and_failover"></a>
 ## 提供商选择与故障转移
 
+HTTP 文本生成统一由 `gateway/conversation` 逐次驱动 `httpapi/textattempt`。请求保留客户端协议、原始正文与已准入的分组路由。每轮按当前候选决定原生或转换路线，使用同一解析目标完成能力复核、查价、费用保护与转发。计数操作不提交生成用量。
+
 选择输入包括分组、请求模型、分组映射结果、会话 hash、已失败提供商集合、端点能力和可选强制平台。先处理客户端限制等分组回退，再按最终分组的 `scheduler_type` 选择 `basic` 或 `advanced`；候选覆盖组内所有平台，组外不参与。
 
 选择器综合评估：
@@ -189,6 +193,10 @@ client_model
 - 提供商启用状态、有效期、代理、凭据、上游资格、临时不可调度、模型与提供商限流及配额状态。
 - 调度快照可用性、粘性会话、优先级与负载、最近使用时间、并发槽和可等待队列。
 - 特殊端点能力（图片、Realtime/WS、Grok 付费媒体资格或站点特有模型能力）。
+
+启用 `gateway.images.concurrency` 时，Images、已有 Responses 生图入口与 Gemini 生图共享进程级图片槽位。显式生图在用户槽位前按配置排队或拒绝。仅在选定模型后识别的生图已持有其他槽位，容量不足时立即返回 429，避免反向等待。每个请求跨尝试最多持有一个图片槽位。
+
+跨协议生图读取 Images SSE 和聚合 OAuth 图片工具事件均受 `gateway.images.stream_data_idle_timeout_seconds` 约束。此值限制上游数据空闲间隔，持续收到数据可延长读取；客户端保活不重置上游空闲时间。
 
 模式与租约规则：
 
@@ -202,32 +210,39 @@ client_model
 
 | 入口 | 执行顺序与资源边界 |
 | --- | --- |
-| Messages `count_tokens` | 先资金预检，再无槽选择，每次尝试从原报文重做分组映射；Anthropic/OpenAI 走上游，Gemini 在 OAuth scope 不足时回退，Grok/Kimi/Zhipu/DeepSeek 本地计数，Qoder/Antigravity/Bedrock 返回不支持；不计费不完成，与文本共用兼容指标采样器 |
+| Messages `count_tokens` | 先资金预检，再无槽选择，每次尝试从原报文重做分组映射；Anthropic/OpenAI 走上游，Gemini 在 OAuth scope 不足时回退，Grok/Kimi/Zhipu/DeepSeek 本地计数，Qoder/Antigravity/Bedrock 返回不支持；不计费不完成 |
 | OpenAI 兼容计数 / Responses `input_tokens` / Grok 估算 | OpenAI 兼容计数先路由规划、资金检查再无槽选择；Responses 预检在携带 `previous_response_id` 时先校验标识前缀与用户归属，再做资金检查、路由规划、来源提供商绑定选号并归还槽位；Grok 本地估算完全本地完成（跳过资金、选号和上游）；均无完成提交 |
 | Gemini `:countTokens` | 随 `/v1beta` 模型动作完成准入与选号，原生 Gemini/Vertex 走上游计数（OAuth 缺 scope 回退本地估算），Antigravity 返回 0，转换目标在 Anthropic（非 Bedrock）与官方 OpenAI 走上游计数、兼容平台与自定义中继走本地估算、Bedrock 与 Qoder 返回 404，均不触发计费完成 |
 | AlphaSearch / Embeddings | 复用固定请求与响应处理，搜索授权元数据由 provider 模块提供 |
-| Live / sideband | 读体前执行分组协议与功能门禁，顺序为审核 -> 资金 -> 立即取用户槽；会话、observer 取消与等待计数独立管理并在关闭阶段按序释放，用量费用为零；报文外模型重定向与 WS 共用单跳映射和追踪规则 |
 
 ### 会话哈希
 
-客户端会话 Header、Grok 选号、强制平台、手动信号、内容回退、无状态图片入口与用量日志各有优先级，仅用于日志的 Header 不参与通用选号。内容种子、Grok 模型隔离种子和 Gemini 摘要格式由 `gateway/session` 提供；新旧两种哈希从同一种子派生，旧哈希通过请求状态交给粘性读取。
+客户端会话 Header、Grok 选号、强制平台、手动信号、内容回退、无状态图片入口与用量日志各有优先级，仅用于日志的 Header 不参与通用选号。调度种子使用单一 xxHash64 表示。Guardian 从已验证的父会话身份直接查找绑定，不复用子会话预取。
+
+Gemini 优先使用显式 CLI 会话，再使用包含来源、系统提示和首次模型回复之前用户内容的普通哈希。准入预取、调度、绑定、续期与删除均使用同一分组的 `gemini:<hash>`。没有可靠归属时按签名连续性规则清理裸签名。
 
 ### 故障转移
 
-故障转移只处理包装为 `forward.UpstreamFailoverError` 的可切换错误（含错误阶段、归属、原始响应和重试信息）；OpenAI 特有的容量与请求过大错误在 provider 层识别。`FailoverState` 按提供商 pool-mode 重试预算决定同提供商重试、排除换号、短暂等待或放弃。
+平台适配器通过 `failover.UpstreamFailoverError` 保留实际平台、原始响应、失败阶段和限流证据。提供商层合并健康裁决与池配置。`FailoverState` 以请求为单位决定同号重试、换号、一次性重开临时候选或终止。执行器释放槽位和串行租约后再等待，同号重试绑定原提供商。换号前注销失败会话。
+
+上游只在发生明确变化时做有界修复，例如凭据刷新、签名清理、工具历史修正、预算重写或切换已配置的目标地址。每个提供商每种修复在同一请求内最多一次。普通 HTTP 失败由执行循环处理，详见[重试与降级](../domains/gateway_policy_controls.md#重试与降级)。
 
 - 退避策略：普通同提供商重试固定等待 500ms；标记为请求级瞬时故障的容量错误按 500ms、1s、2s、4s 指数退避，上限 8s；客户端取消立即打断等待。
 - 冷却与停调：提供商健康模块按错误分类写入临时不可调度；Messages 重试用尽后的冷却跳过请求级瞬时故障和池模式提供商；HTTP 非 2xx 本身不直接停调提供商。
-- 选号耗尽后的单提供商重试与等待有固定上限，客户端取消立即停止选号和等待。粘性绑定只影响选号与会话复用，换号后的用量遵循[客户端用量与缓存](../interfaces/protocol_capabilities.md#client_usage_cache)规则。
+- 同一请求为每个提供商记录最早允许重发的时刻和最早截止时间。`Retry-After` 与上游显式等待取较长值。等待、选号和排队都消耗窗口，拿到资源后必须再次检查。窗口已过时先释放资源，再按剩余预算换号或终止。未派发的尝试不计费。
+- 上游 `503` 已获准换号且候选暂时耗尽时，全请求最多重选一次。只重开退避 2 秒后仍在有效窗口内的临时 `503` 候选。若只有一个候选且要求 30 秒后重试，直接结束本次恢复。保留其他排除、健康门禁、会话归属和已耗预算，取消立即打断等待。
+- 粘性绑定只影响选号与会话复用，换号后的用量遵循[客户端用量与缓存](../interfaces/protocol_capabilities.md#client_usage_cache)规则。
 
 <a id="protocol_conversion_boundary"></a>
 ## 转发与流式输出
 
 ### 平台转发
 
+文本候选补全后先复核路线，再在当前尝试的私有目标上查价和准备报文。兼容入口在发送前处理客户端限制、URL 模型与流式标志、Cursor 请求形态。已选路线直接使用目标协议，缺少选路信息的独立调用保留原有平台偏好。换号或开始新轮次须重新复核。
+
 每个上游协议族只保留原生路径与一条合并转换路径：Messages、Responses 与 Gemini 原生路径出站前处理 `trc1:` 信封，跨协议路径统一由 `protocol/convert` 驱动，见[协议转换与中间表示](protocol_conversion.md#gateway_integration)。
 
-每次 attempt 用原始或规范化请求结合本次提供商重建供应商请求，注入凭据、代理、TLS 指纹、客户端标识、Thinking/工具配置与上游模型。采样与 Max effort 策略在 `gateway/forward`，HTTP 层负责同步写入与 Flush，upstream 负责首次输出判定、取消、失败排水与提供商内重试，外层网关决定换号。
+每次 attempt 用原始或规范化请求结合本次提供商重建供应商请求，注入凭据、代理、TLS 指纹、客户端标识、Thinking/工具配置与上游模型。采样与 Max effort 策略在 `gateway/conversation`，HTTP 层负责同步写入与 Flush，upstream 负责首次输出判定、取消、失败排水与提供商内重试，外层网关决定换号。
 
 - Anthropic / Claude（普通、API Key 透传、Vertex、Bedrock）：每次 attempt 独立保存 Beta 过滤、工具名映射与错误诊断（含 Bedrock EventStream 转 SSE 桥）；跨 Claude 模型遇签名 `400` 时无损剥离历史签名同号重试一次，调试句柄待后台工作结束后关闭。
 - 转换读取器原始模型采集：各上游族合并转换读取器在改写客户端模型前，直接从原始上游事件或响应体采集 `UpstreamResponseModel`（正常返回与中途读错部分结果均保留，未声明留空）。
@@ -243,7 +258,7 @@ client_model
 - 错误分类与协议拒绝：错误分为本地准入、业务能力不足、调度容量不足、可切换上游错误、不可切换转发错误五类。协议准入拒绝（选号前）错误码：Anthropic 返回 `permission_error`，OpenAI 返回 `protocol_not_allowed`，Google 返回 `PERMISSION_DENIED`。
 - 观测与脱敏：Ops 记录归属、endpoint、实际平台（未选号记 `unknown`）、模型与提供商；对外错误隐去凭据、内部代理和数据库细节。
 - 客户端主动取消：全入口（文本、Gemini、媒体、Embeddings、Alpha Search、SystemOne、计数）取消时不写 `OpsUpstreamError`、不合成 `502` 或流错误、不扣健康分；未提交响应置 `499`（受 `ignore_context_canceled` 控制），部分用量照常结算。
-- 特殊释放与独立租约：Qoder 流式请求进入上游后采用完成后释放（客户端断开停写下游，在预算内收完尾部 usage 后释放槽位）；等待中和非流式按各自取消策略释放。WS 入站连接与 Live 租约各自续租、失租自取消，与请求 Lease 独立。
+- 特殊释放与独立租约：Qoder 流式请求进入上游后采用完成后释放（客户端断开停写下游，在预算内收完尾部 usage 后释放槽位）；等待中和非流式按各自取消策略释放。WS 入站连接租约独立续租、失租自取消，与请求 Lease 独立。
 
 <a id="sse_keepalive"></a>
 ## SSE 保活
@@ -358,13 +373,15 @@ Qoder 提供商参与普通文本入口的提供商循环，在尚未写出业�
 ### 观测、风控与平台特性
 
 - 响应观测：WS 重放输入为私有字段不进结果 JSON；每次 attempt 或 turn 的 `ResponseObserver` 独立记录模型与实际服务档位（终态声明优先，冲突按回退规则，出站档位在完成计费时与观测值合并）。
-- 上游风控警告：统一经 `forward.UpstreamWarning` 传递，收到警告不代表请求可结算。
+- 上游风控警告：统一经 `execution.UpstreamWarning` 传递，收到警告不代表请求可结算。
 - OpenAI `cyber_policy`：在 provider 层识别，当前 HTTP 或 WS turn 首次标记与清除由 HTTP 层调 `moderationflow.Mark`（保留标记键、截断正文和已观测用量，清除后下一 turn 才接新证据）；已透传错误经哨兵通知收尾，不影响换号、写入和扣费资格。
 - Grok 执行边界：文本、图片、视频和 Voice 共用执行器、取消策略与活动屏障；Chat 转 Responses 不适用时回到同次派发的原生 Chat 路径；档位规则在调用点读取设置和价格（WS 复用当前 turn 快照）；运行时只有一个切换循环、一个资金记录器和一套缓存。
-- OpenAI 兼容文本：Raw Chat、原生 Anthropic、Messages 与透传共用提供商切换循环。Messages 转 Responses 始终重放完整历史并配 `prompt_cache_key`；兼容 Responses 按提供商、Key 与缓存隔离键维护进程内回合状态及 TTL，Codex 额度观察节流后异步写回。
+- 文本协议：原生、转换和透传共享一次选号与尝试资源管理。Messages 转 Responses 始终重放完整历史并配 `prompt_cache_key`；兼容 Responses 按提供商、Key 与缓存隔离键维护进程内回合状态及 TTL，Codex 额度观察节流后异步写回。
 
 ### 图片与 Compact 流控及性能快照
 
+- 图片与视频提交共用生成循环。生图按实际成图决定部分完成，视频提交先检查媒体资格。状态与下载使用独立的固定目标读取路径，跳过普通调度和生成资格检查，遵守[视频任务归属与结算](../interfaces/grok_upstream.md)规则。
+- 生图尝试在提供商记录补全后复核路线。客户端入口、目标协议和最终图片型号来自同一候选计划，凭据恢复沿用该计划，换号才对新目标重做适配。原生 Images、跨协议转换和创作台共用[模型资格规则](../interfaces/protocol_capabilities.md#group_protocol_routes)。
 - 图片诊断：上游 HTTP 状态取实际响应头，超限为逻辑 502。错误详情仅保留阶段、声明长度、已读取及解码字节数和生效上限；提早拒绝时读取数可能为零，读到超限时只代表下界。
 - 保活与转换：流式图片获槽后、发送前启动保活；上游返 SSE 头后由读取器接续，普通 JSON 与错误保活至读体结束。OpenAI API Key 客户端与端点模式分别解析；图片 JSON 按 `data[]` 转完成事件（仅 URL 时先下为 Base64），SSE 亦可聚合为 JSON。
 - 计费与错误边界：图片和 usage 从原始响应观察一次，总 usage 随最后一张图片输出；转换失败后已观测完成的图片仍参与完成处理；跨尝试保留的注释字节不算实际输出。首次心跳提交 200 后，流式图片错误改写 SSE 错误事件，非流式图片仍返合法 JSON。
@@ -377,7 +394,7 @@ Qoder 提供商参与普通文本入口的提供商循环，在尚未写出业�
 1. 先取消额度恢复操作。
 2. 拒绝新的请求和平台尝试进入，等待请求尾部的完成快照入队以及在途尝试结束（`HTTPRequests` 完成时间与停止监听时间独立）。
 3. 关闭完成队列和共享存储。
-4. 停止提供商授权会话和底层配额服务。按需创建的 Live 和 WS 资源在应用启动时不提前打开。
+4. 停止提供商授权会话和底层配额服务。按需创建的 WS 资源在应用启动时不提前打开。
 
 相关文档：
 

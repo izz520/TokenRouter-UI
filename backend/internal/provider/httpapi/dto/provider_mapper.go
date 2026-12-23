@@ -320,8 +320,7 @@ func redactUpstreamUsageQuery(value any) map[string]any {
 	if adapter, ok := object["adapter"].(string); ok {
 		// Arbitrary historical adapter strings may contain secret text. Expose a
 		// recognized adapter name so old credential-shaped values cannot reach the browser.
-		if adapter == provider.UpstreamUsageAdapterSub2API || adapter == provider.UpstreamUsageAdapterNewAPI ||
-			adapter == provider.UpstreamUsageAdapterZivv || adapter == provider.UpstreamUsageAdapterDerouter {
+		if provider.IsManualUpstreamUsageAdapter(adapter) {
 			result["adapter"] = adapter
 		}
 	}
@@ -354,7 +353,7 @@ func ProviderFromRecord(a *provider.Record) *Provider {
 		}
 	}
 	if len(a.Groups) > 0 {
-		out.Groups = make([]*Group, 0, len(a.Groups))
+		out.Groups = make([]*routingdto.Group, 0, len(a.Groups))
 		for _, g := range a.Groups {
 			out.Groups = append(out.Groups, routingdto.GroupFromRouting((*routing.Group)(g)))
 		}

@@ -6,9 +6,9 @@ import { normalizeProviderSchedulingThresholdsMap } from './settingsFormHelpers'
 import type {
   SystemSettings,
   OpenAIQuotaAutoPauseSettings,
-  UsageRankingSortBy,
   CreativeModelSetting,
 } from '@/api/admin/settings.types'
+import type { UsageRankingSortBy } from '@/api/usage.types'
 import type { NotifyEmailEntry } from '@/api/notifications.types'
 import {
   tablePageSizeDefault,
@@ -136,6 +136,8 @@ export function createSettingsForm() {
     reasoning_point_rmb_unit_price: 0,
     usd_exchange_rate: 0,
     marketplace_availability_window_days: marketplaceAvailabilityWindowDaysDefault,
+    marketplace_metrics_min_samples: 5,
+    marketplace_metrics_min_input_tokens: 10_000,
     marketplace_availability_bucket_minutes: marketplaceAvailabilityBucketMinutesDefault,
     force_email_on_third_party_signup: false,
     default_user_rpm_limit: 0,
@@ -389,10 +391,10 @@ export function createSettingsForm() {
     balance_low_notify_threshold: 0,
     balance_low_notify_recharge_url: '',
     subscription_expiry_notify_enabled: true,
-    chat_cost_guard_enabled: true,
-    chat_cost_guard_max_request_cost: 0,
-    chat_cost_guard_overdraft_tolerance: 10,
-    chat_cost_guard_estimate_multiplier: 1,
+    api_cost_guard_enabled: true,
+    api_cost_guard_max_request_cost: 0,
+    api_cost_guard_overdraft_tolerance: 10,
+    api_cost_guard_estimate_multiplier: 1,
     provider_quota_notify_enabled: false,
     provider_quota_notify_emails: [] as NotifyEmailEntry[],
     allow_user_view_error_requests: false,

@@ -548,6 +548,15 @@ export default {
       status: { rateLimited: 'Usage limit reached' },
       derouterBaseUrlHint:
         'Uses the provider Account Key to query available USD. Leave blank to use https://cf-api.derouter.ai, or enter a management base URL.',
+      geTokenBaseUrlHint: 'Leave blank to query your USD balance at https://www.getoken.tech.',
+      geTokenBalanceQueryKey: 'GeToken balance query key',
+      geTokenKeyPlaceholder: 'Enter your balance query key',
+      geTokenKeySaved: 'Configured. Leave blank to keep the saved key.',
+      geTokenKeyHint:
+        'Generate a read-only key in your GeToken profile. Do not use your model API key. Regenerate the key after changing your login credentials.',
+      geTokenKeyRequired: 'Enter your GeToken balance query key',
+      geTokenKeyMatchesModel:
+        'Use the dedicated GeToken balance query key. A model API key cannot be used here.',
       walletAccessToken: 'New API user access token (optional)',
       walletAccessTokenPlaceholder: 'Leave blank to try the API-key wallet endpoint',
       walletAccessTokenHint:
@@ -561,6 +570,7 @@ export default {
         newApi: 'New API',
         zivv: 'Zivv',
         derouter: 'derouter.ai (Account Key)',
+        getoken: 'GeToken',
       },
       errors: {
         UPSTREAM_USAGE_UNAVAILABLE: 'Upstream usage query service is unavailable',
@@ -983,6 +993,17 @@ export default {
       imagesURLToB64JSON: 'Fill image Base64 from URL',
       imagesURLToB64JSONDesc:
         'For non-streaming image results that only contain a URL, download the image and fill b64_json. Explicit URL-format requests are preserved; failed downloads keep the original URL.',
+      zstdEnabled: 'Compress Responses requests with zstd',
+      zstdHint:
+        'Enable only for upstreams that accept zstd. Rejected requests follow the existing error policy.',
+      zstdMinBytes: 'Minimum JSON size (bytes)',
+      zstdInvalidMinBytes: 'Enter a positive whole number of bytes for the compression threshold.',
+      zstdMinBytesHint: 'Measured after rewriting the request. 2 MB = 2,000,000 bytes.',
+      zstdLevel: 'Compression level',
+      zstdFastest: 'Fastest (1)',
+      zstdDefault: 'Standard (3)',
+      zstdBetter: 'Higher compression (6)',
+      zstdBest: 'Highest compression (10)',
       responsesContinuationSupported: 'HTTP continuation support',
       responsesContinuationSupportedDesc:
         'Disabled by default. Enable only when the upstream API key supports HTTP previous_response_id on /v1/responses. Keep this off for relays that route to OAuth or stateless endpoints. This setting does not change text protocol routing.',
@@ -1738,6 +1759,10 @@ export default {
       },
     }, // Gemini specific (platform-wide)
     gemini: {
+      mixedTools: {
+        title: 'Allow Google Search alongside other tools',
+        hint: 'Some providers cannot combine Google Search with function tools. When off, protocol conversion keeps the functions and omits Google Search from mixed requests. Search-only requests are unaffected.',
+      },
       helpButton: 'Help',
       helpDialog: {
         title: 'Gemini Usage Guide',

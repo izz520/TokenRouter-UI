@@ -52,7 +52,7 @@ TokenRouter 在 `/mcp` 提供 Streamable HTTP MCP，支持专用访问令牌与�
 - 固定加密密钥：创建和复制要求固定的 `security.secret_encryption_key`（与现有加密组件共用），各实例须同密钥并随备份保存，缺固定配置拒绝创建和复制。换密钥后旧密文无法解密，普通认证继续走摘要。
 - 乐观并发与 TOTP：更新可携带 `expected_updated_at`，SQL 同次写入比对配置时间，不匹配返回 `MCP_TOKEN_CHANGED`；受 step-up 保护的变更仍要求近期 TOTP 验证。
 - 权限校验：每次请求读取当前令牌和所属用户，检查启用状态、有效期、撤销状态和管理员角色，操作执行前及进入原路由时再次检权；已提交撤销、降权和收窄影响后续请求（在途业务遵循原 handler 取消规则）。
-- 权限集合与预设：权限保存为具体操作 ID 集合，升级新增接口不自动扩权；经 MCP 创建或编辑其他自有令牌时，权限不得超出调用令牌现有范围。管理页提供只读查询、网关配置与运维、用户与订阅管理、全部管理操作四套预设，按当时目录展开并可逐项调整。
+- 权限集合与预设：权限保存为具体操作 ID 集合，空集合无操作权限，升级新增接口不自动扩权；经 MCP 创建或编辑其他自有令牌时，权限不得超出调用令牌现有范围。管理页提供只读查询、网关配置与运维、用户与订阅管理、全部管理操作四套预设，按当时目录展开并可逐项调整。
 - 认证隔离：专用令牌仅经 `/mcp` 的 `Authorization: Bearer` 提交，不能直接访问普通管理 REST 接口；完整令牌复制、浏览器确认和文件下载要求所属管理员 JWT 会话。
 
 <a id="oauth_authorization"></a>
@@ -127,7 +127,7 @@ OAuth 直接复用站点的 `frontend_url`（后台非空值优先，未填用�
 - 确认记录与摘要：保存于 Redis（10 分钟 TTL），含管理员、令牌、配置版本、操作描述、精确请求摘要和脱敏预览。数字保留十进制表示，公开配置空值、零值和布尔值保留原类型；摘要绑定原始参数，脱敏预览不使不同凭据或价格上限共用批准。
 - 预览格式与截断：服务端格式化预览并由页面直显（防浏览器解析改变大整数）；省略超过 256 KiB 的输入，紧凑 JSON 超 16 KiB 截断并标记后再缩进。敏感原文由后续重试重新提交，普通 HTTP 审计走独立脱敏。
 - 浏览器批准与消费：管理员登录后在 MCP 管理页查看说明与脱敏预览并批准。工具携带 `confirmation_id` 重提相同参数，服务端复核权限、摘要、版本及近期 TOTP 验证后原子消费；已消费、过期或参数/目录/令牌配置变化均拒绝。
-- 批准边界与状态查询：确认 URL 本身无权限，MCP 内部身份及管理 API Key 不能代浏览器批准；需直输 TOTP 的审计清空接续到原操作日志页。拥有 `mcp.confirmations.get` 且仍有所确认操作权限的令牌可查自己发起的确认状态（同管理员其他令牌不可读），仅返脱敏预览，不返会话标识或参数摘要。
+- 批准边界与状态查询：确认 URL 本身无权限，批准必须来自所属管理员的 JWT 浏览器会话；需直输 TOTP 的审计清空接续到原操作日志页。拥有 `mcp.confirmations.get` 且仍有所确认操作权限的令牌可查自己发起的确认状态（同管理员其他令牌不可读），仅返脱敏预览，不返会话标识或参数摘要。
 
 <a id="files_and_interaction"></a>
 ## 文件与交互流程
@@ -140,6 +140,7 @@ OAuth 直接复用站点的 `frontend_url`（后台非空值优先，未填用�
 | --- | --- |
 | 通用白名单与 `null` | 已登记的 token 计数、限额、价格、开关、凭据存在标记及 API Key 管理元数据按字段名与 JSON 类型保留；`null` 原样保留（如 `max_tokens:null`），对象与数组继续递归遮蔽内部凭据 |
 | 跨协议同名结构 | 归一化大小写与分隔符，按协议分别登记合法结构（如 OpenAI `prompt_tokens_details` 对象与 Gemini `promptTokensDetails` 数组均保留，内部凭据照常遮蔽） |
+| 模型指标阈值 | 仅设置查询和更新响应的 `data.marketplace_metrics_min_input_tokens` 与更新请求体的同名数字可见；其他路径和字符串仍遮蔽 |
 | 特定保留类型 | 数字：`extra.mcp_token_id`、`replay_token_dropped`、`image_cache_read_tokens`、`cache_read_input_image_token_cost`、`ollama_max_tokens_cap`、`api_key_group_id`；布尔：`session_token_present`、`antigravity_force_token_refresh`、`openai_apikey_responses_websockets_v2_enabled`；字符串：`anthropic_apikey_auth_scheme`、`antigravity_force_token_refresh_{at,reason}`；对象：指定路径下的 Grok 配额快照 `tokens`（递归检查内部凭据） |
 | 歧义键路径限定 | `key`、`code`、`public_key`、`api_keys`、`aliyun_captcha_access_key_id`、`authorization` 须同时匹配操作与字段路径，仅放行默认价格项标识、用户属性键、运维锁名、协议授权类别、高级调度评分项键、插件索引 Ed25519 公钥钉扎与目录不兼容码、Qoder 模型目录键、上游用量批量错误码、配额重置状态码、风控关联密钥展示名、阿里云验证码 AccessKey ID、HTTP 错误码和 SSE 错误事件码 |
 

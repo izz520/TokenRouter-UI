@@ -419,6 +419,14 @@ export default {
       status: { rateLimited: '已达到用量限制' },
       derouterBaseUrlHint:
         '使用提供商的 Account Key 查询可用余额（USD）。留空使用 https://cf-api.derouter.ai，也可填写管理接口的根地址。',
+      geTokenBaseUrlHint: '留空使用 https://www.getoken.tech 查询账户余额（USD）。',
+      geTokenBalanceQueryKey: 'GeToken 余额查询密钥',
+      geTokenKeyPlaceholder: '请输入余额查询密钥',
+      geTokenKeySaved: '已配置，留空保留原密钥',
+      geTokenKeyHint:
+        '在 GeToken「个人资料」中生成只读密钥。请勿填写模型 API Key。修改登录凭据后需重新生成。',
+      geTokenKeyRequired: '请填写 GeToken 余额查询密钥',
+      geTokenKeyMatchesModel: '请使用 GeToken 专用余额查询密钥，不能使用模型 API Key',
       walletAccessToken: 'New API 用户访问令牌（可选）',
       walletAccessTokenPlaceholder: '留空则尝试使用 API Key 钱包端点',
       walletAccessTokenHint:
@@ -431,6 +439,7 @@ export default {
         newApi: 'New API',
         zivv: 'Zivv',
         derouter: 'derouter.ai (Account Key)',
+        getoken: 'GeToken',
       },
       errors: {
         UPSTREAM_USAGE_UNAVAILABLE: '上游用量查询服务不可用',
@@ -1026,6 +1035,16 @@ export default {
       imagesURLToB64JSON: '自动补全图片 Base64',
       imagesURLToB64JSONDesc:
         '非流式生图结果只有 URL 时，下载图片并补全 b64_json。明确请求 URL 格式时不转换；下载失败仍返回原始 URL。',
+      zstdEnabled: '使用 zstd 压缩 Responses 请求体',
+      zstdHint: '仅在上游支持 zstd 时开启。上游拒收时沿用现有错误策略。',
+      zstdMinBytes: '最小 JSON 体积（字节）',
+      zstdInvalidMinBytes: '最小压缩体积必须为正整数字节数。',
+      zstdMinBytesHint: '按改写后的请求体计算。2 MB 等于 2,000,000 字节。',
+      zstdLevel: '压缩等级',
+      zstdFastest: '最快（1）',
+      zstdDefault: '标准（3）',
+      zstdBetter: '较高压缩率（6）',
+      zstdBest: '最高压缩率（10）',
       responsesContinuationSupported: '支持 HTTP Continuation',
       responsesContinuationSupportedDesc:
         '默认关闭。仅在确认上游 API Key 支持 /v1/responses 的 HTTP previous_response_id 时开启。可能转发到 OAuth 或无状态端点的中转请保持关闭。该设置不改变文本协议路由。',
@@ -1730,6 +1749,10 @@ export default {
     },
     // Gemini specific (platform-wide)
     gemini: {
+      mixedTools: {
+        title: '允许 Google Search 与其他工具混用',
+        hint: '部分上游不支持 Google Search 与函数工具同时使用。关闭后，协议转换遇到混合工具时将优先保留函数工具，单独使用 Google Search 不受影响。',
+      },
       helpButton: '使用帮助',
       helpDialog: {
         title: 'Gemini 使用指南',

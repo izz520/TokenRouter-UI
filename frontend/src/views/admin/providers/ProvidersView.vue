@@ -733,12 +733,7 @@ import { supportsUpstreamUsageQuery } from '@/utils/upstreamUsage'
 import { downloadJsonBlob, formatExportTimestamp } from '@/utils/download'
 import { usePersistedTableColumns } from '@/composables/usePersistedTableColumns'
 import { useSwipeSelect, type SwipeSelectVirtualContext } from '@/composables/useSwipeSelect'
-import {
-  useStepUp,
-  isStepUpBlocked,
-  isStepUpCancelled,
-  stepUpBlockReason,
-} from '@/composables/useStepUp'
+import { useStepUp, isStepUpBlocked, isStepUpCancelled } from '@/composables/useStepUp'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
@@ -764,7 +759,7 @@ import AdvancedSchedulerScoreModal from '@/views/admin/providers/operations/Adva
 import CodexInviteResetModal from '@/views/admin/providers/operations/CodexInviteResetModal.vue'
 import { hasNonToolTestProtocol, providerTestProtocolPlan } from './testing/providerTestProtocols'
 import ScheduledTestsPanel from '@/views/admin/providers/testing/ScheduledTestsPanel.vue'
-import type { SelectOption } from '@/components/common/Select.vue'
+import type { SelectOption } from '@/types/ui'
 import ProviderStatusIndicator from '@/views/admin/providers/table/ProviderStatusIndicator.vue'
 import ProviderUsageCell from '@/views/admin/providers/table/ProviderUsageCell.vue'
 import { resolveAntigravityPlanType } from '@/views/admin/providers/table/providerUsagePresentation'
@@ -2106,11 +2101,7 @@ const handleExportData = async () => {
     if (isStepUpCancelled(error)) {
       // Cancellation is the administrator declining verification, so close the export flow without displaying an additional request-error notification.
     } else if (isStepUpBlocked(error)) {
-      appStore.showError(
-        stepUpBlockReason(error) === 'STEP_UP_ADMIN_API_KEY_FORBIDDEN'
-          ? t('stepUp.adminApiKeyForbidden')
-          : t('stepUp.notEnabled'),
-      )
+      appStore.showError(t('stepUp.notEnabled'))
     } else {
       appStore.showError(error?.message || t('admin.providers.dataExportFailed'))
     }

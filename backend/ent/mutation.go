@@ -7672,6 +7672,8 @@ type CreativeRunMutation struct {
 	upstream_model                      *string
 	service_tier                        *string
 	operation                           *string
+	input_count                         *int
+	addinput_count                      *int
 	requested_output_count              *int
 	addrequested_output_count           *int
 	image_pricing                       **pricing.ImageUsage
@@ -7698,7 +7700,13 @@ type CreativeRunMutation struct {
 	addsubscription_rate_multiplier     *float64
 	balance_rate_multiplier             *float64
 	addbalance_rate_multiplier          *float64
-	plan_group_rate_multiplier_enabled  *bool
+	estimated_base_amount_usd           *float64
+	addestimated_base_amount_usd        *float64
+	peak_multiplier                     *float64
+	addpeak_multiplier                  *float64
+	dispatch_pending                    *bool
+	funding_state                       *string
+	funding_receipt                     **billing.TaskFundingReceipt
 	usage_source                        *string
 	input_tokens                        *int
 	addinput_tokens                     *int
@@ -7733,6 +7741,7 @@ type CreativeRunMutation struct {
 	started_at                          *time.Time
 	completed_at                        *time.Time
 	cancelled_at                        *time.Time
+	transient_cleaned_at                *time.Time
 	clearedFields                       map[string]struct{}
 	done                                bool
 	oldValue                            func(context.Context) (*CreativeRun, error)
@@ -8632,6 +8641,62 @@ func (m *CreativeRunMutation) ResetOperation() {
 	m.operation = nil
 }
 
+// SetInputCount sets the "input_count" field.
+func (m *CreativeRunMutation) SetInputCount(i int) {
+	m.input_count = &i
+	m.addinput_count = nil
+}
+
+// InputCount returns the value of the "input_count" field in the mutation.
+func (m *CreativeRunMutation) InputCount() (r int, exists bool) {
+	v := m.input_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInputCount returns the old "input_count" field's value of the CreativeRun entity.
+// If the CreativeRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CreativeRunMutation) OldInputCount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInputCount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInputCount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInputCount: %w", err)
+	}
+	return oldValue.InputCount, nil
+}
+
+// AddInputCount adds i to the "input_count" field.
+func (m *CreativeRunMutation) AddInputCount(i int) {
+	if m.addinput_count != nil {
+		*m.addinput_count += i
+	} else {
+		m.addinput_count = &i
+	}
+}
+
+// AddedInputCount returns the value that was added to the "input_count" field in this mutation.
+func (m *CreativeRunMutation) AddedInputCount() (r int, exists bool) {
+	v := m.addinput_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetInputCount resets all changes to the "input_count" field.
+func (m *CreativeRunMutation) ResetInputCount() {
+	m.input_count = nil
+	m.addinput_count = nil
+}
+
 // SetRequestedOutputCount sets the "requested_output_count" field.
 func (m *CreativeRunMutation) SetRequestedOutputCount(i int) {
 	m.requested_output_count = &i
@@ -9473,40 +9538,237 @@ func (m *CreativeRunMutation) ResetBalanceRateMultiplier() {
 	m.addbalance_rate_multiplier = nil
 }
 
-// SetPlanGroupRateMultiplierEnabled sets the "plan_group_rate_multiplier_enabled" field.
-func (m *CreativeRunMutation) SetPlanGroupRateMultiplierEnabled(b bool) {
-	m.plan_group_rate_multiplier_enabled = &b
+// SetEstimatedBaseAmountUsd sets the "estimated_base_amount_usd" field.
+func (m *CreativeRunMutation) SetEstimatedBaseAmountUsd(f float64) {
+	m.estimated_base_amount_usd = &f
+	m.addestimated_base_amount_usd = nil
 }
 
-// PlanGroupRateMultiplierEnabled returns the value of the "plan_group_rate_multiplier_enabled" field in the mutation.
-func (m *CreativeRunMutation) PlanGroupRateMultiplierEnabled() (r bool, exists bool) {
-	v := m.plan_group_rate_multiplier_enabled
+// EstimatedBaseAmountUsd returns the value of the "estimated_base_amount_usd" field in the mutation.
+func (m *CreativeRunMutation) EstimatedBaseAmountUsd() (r float64, exists bool) {
+	v := m.estimated_base_amount_usd
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldPlanGroupRateMultiplierEnabled returns the old "plan_group_rate_multiplier_enabled" field's value of the CreativeRun entity.
+// OldEstimatedBaseAmountUsd returns the old "estimated_base_amount_usd" field's value of the CreativeRun entity.
 // If the CreativeRun object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *CreativeRunMutation) OldPlanGroupRateMultiplierEnabled(ctx context.Context) (v bool, err error) {
+func (m *CreativeRunMutation) OldEstimatedBaseAmountUsd(ctx context.Context) (v float64, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldPlanGroupRateMultiplierEnabled is only allowed on UpdateOne operations")
+		return v, errors.New("OldEstimatedBaseAmountUsd is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldPlanGroupRateMultiplierEnabled requires an ID field in the mutation")
+		return v, errors.New("OldEstimatedBaseAmountUsd requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldPlanGroupRateMultiplierEnabled: %w", err)
+		return v, fmt.Errorf("querying old value for OldEstimatedBaseAmountUsd: %w", err)
 	}
-	return oldValue.PlanGroupRateMultiplierEnabled, nil
+	return oldValue.EstimatedBaseAmountUsd, nil
 }
 
-// ResetPlanGroupRateMultiplierEnabled resets all changes to the "plan_group_rate_multiplier_enabled" field.
-func (m *CreativeRunMutation) ResetPlanGroupRateMultiplierEnabled() {
-	m.plan_group_rate_multiplier_enabled = nil
+// AddEstimatedBaseAmountUsd adds f to the "estimated_base_amount_usd" field.
+func (m *CreativeRunMutation) AddEstimatedBaseAmountUsd(f float64) {
+	if m.addestimated_base_amount_usd != nil {
+		*m.addestimated_base_amount_usd += f
+	} else {
+		m.addestimated_base_amount_usd = &f
+	}
+}
+
+// AddedEstimatedBaseAmountUsd returns the value that was added to the "estimated_base_amount_usd" field in this mutation.
+func (m *CreativeRunMutation) AddedEstimatedBaseAmountUsd() (r float64, exists bool) {
+	v := m.addestimated_base_amount_usd
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetEstimatedBaseAmountUsd resets all changes to the "estimated_base_amount_usd" field.
+func (m *CreativeRunMutation) ResetEstimatedBaseAmountUsd() {
+	m.estimated_base_amount_usd = nil
+	m.addestimated_base_amount_usd = nil
+}
+
+// SetPeakMultiplier sets the "peak_multiplier" field.
+func (m *CreativeRunMutation) SetPeakMultiplier(f float64) {
+	m.peak_multiplier = &f
+	m.addpeak_multiplier = nil
+}
+
+// PeakMultiplier returns the value of the "peak_multiplier" field in the mutation.
+func (m *CreativeRunMutation) PeakMultiplier() (r float64, exists bool) {
+	v := m.peak_multiplier
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPeakMultiplier returns the old "peak_multiplier" field's value of the CreativeRun entity.
+// If the CreativeRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CreativeRunMutation) OldPeakMultiplier(ctx context.Context) (v float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPeakMultiplier is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPeakMultiplier requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPeakMultiplier: %w", err)
+	}
+	return oldValue.PeakMultiplier, nil
+}
+
+// AddPeakMultiplier adds f to the "peak_multiplier" field.
+func (m *CreativeRunMutation) AddPeakMultiplier(f float64) {
+	if m.addpeak_multiplier != nil {
+		*m.addpeak_multiplier += f
+	} else {
+		m.addpeak_multiplier = &f
+	}
+}
+
+// AddedPeakMultiplier returns the value that was added to the "peak_multiplier" field in this mutation.
+func (m *CreativeRunMutation) AddedPeakMultiplier() (r float64, exists bool) {
+	v := m.addpeak_multiplier
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPeakMultiplier resets all changes to the "peak_multiplier" field.
+func (m *CreativeRunMutation) ResetPeakMultiplier() {
+	m.peak_multiplier = nil
+	m.addpeak_multiplier = nil
+}
+
+// SetDispatchPending sets the "dispatch_pending" field.
+func (m *CreativeRunMutation) SetDispatchPending(b bool) {
+	m.dispatch_pending = &b
+}
+
+// DispatchPending returns the value of the "dispatch_pending" field in the mutation.
+func (m *CreativeRunMutation) DispatchPending() (r bool, exists bool) {
+	v := m.dispatch_pending
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDispatchPending returns the old "dispatch_pending" field's value of the CreativeRun entity.
+// If the CreativeRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CreativeRunMutation) OldDispatchPending(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDispatchPending is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDispatchPending requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDispatchPending: %w", err)
+	}
+	return oldValue.DispatchPending, nil
+}
+
+// ResetDispatchPending resets all changes to the "dispatch_pending" field.
+func (m *CreativeRunMutation) ResetDispatchPending() {
+	m.dispatch_pending = nil
+}
+
+// SetFundingState sets the "funding_state" field.
+func (m *CreativeRunMutation) SetFundingState(s string) {
+	m.funding_state = &s
+}
+
+// FundingState returns the value of the "funding_state" field in the mutation.
+func (m *CreativeRunMutation) FundingState() (r string, exists bool) {
+	v := m.funding_state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFundingState returns the old "funding_state" field's value of the CreativeRun entity.
+// If the CreativeRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CreativeRunMutation) OldFundingState(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFundingState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFundingState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFundingState: %w", err)
+	}
+	return oldValue.FundingState, nil
+}
+
+// ResetFundingState resets all changes to the "funding_state" field.
+func (m *CreativeRunMutation) ResetFundingState() {
+	m.funding_state = nil
+}
+
+// SetFundingReceipt sets the "funding_receipt" field.
+func (m *CreativeRunMutation) SetFundingReceipt(bfr *billing.TaskFundingReceipt) {
+	m.funding_receipt = &bfr
+}
+
+// FundingReceipt returns the value of the "funding_receipt" field in the mutation.
+func (m *CreativeRunMutation) FundingReceipt() (r *billing.TaskFundingReceipt, exists bool) {
+	v := m.funding_receipt
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFundingReceipt returns the old "funding_receipt" field's value of the CreativeRun entity.
+// If the CreativeRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CreativeRunMutation) OldFundingReceipt(ctx context.Context) (v *billing.TaskFundingReceipt, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFundingReceipt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFundingReceipt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFundingReceipt: %w", err)
+	}
+	return oldValue.FundingReceipt, nil
+}
+
+// ClearFundingReceipt clears the value of the "funding_receipt" field.
+func (m *CreativeRunMutation) ClearFundingReceipt() {
+	m.funding_receipt = nil
+	m.clearedFields[creativerun.FieldFundingReceipt] = struct{}{}
+}
+
+// FundingReceiptCleared returns if the "funding_receipt" field was cleared in this mutation.
+func (m *CreativeRunMutation) FundingReceiptCleared() bool {
+	_, ok := m.clearedFields[creativerun.FieldFundingReceipt]
+	return ok
+}
+
+// ResetFundingReceipt resets all changes to the "funding_receipt" field.
+func (m *CreativeRunMutation) ResetFundingReceipt() {
+	m.funding_receipt = nil
+	delete(m.clearedFields, creativerun.FieldFundingReceipt)
 }
 
 // SetUsageSource sets the "usage_source" field.
@@ -10688,6 +10950,55 @@ func (m *CreativeRunMutation) ResetCancelledAt() {
 	delete(m.clearedFields, creativerun.FieldCancelledAt)
 }
 
+// SetTransientCleanedAt sets the "transient_cleaned_at" field.
+func (m *CreativeRunMutation) SetTransientCleanedAt(t time.Time) {
+	m.transient_cleaned_at = &t
+}
+
+// TransientCleanedAt returns the value of the "transient_cleaned_at" field in the mutation.
+func (m *CreativeRunMutation) TransientCleanedAt() (r time.Time, exists bool) {
+	v := m.transient_cleaned_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTransientCleanedAt returns the old "transient_cleaned_at" field's value of the CreativeRun entity.
+// If the CreativeRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CreativeRunMutation) OldTransientCleanedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTransientCleanedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTransientCleanedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTransientCleanedAt: %w", err)
+	}
+	return oldValue.TransientCleanedAt, nil
+}
+
+// ClearTransientCleanedAt clears the value of the "transient_cleaned_at" field.
+func (m *CreativeRunMutation) ClearTransientCleanedAt() {
+	m.transient_cleaned_at = nil
+	m.clearedFields[creativerun.FieldTransientCleanedAt] = struct{}{}
+}
+
+// TransientCleanedAtCleared returns if the "transient_cleaned_at" field was cleared in this mutation.
+func (m *CreativeRunMutation) TransientCleanedAtCleared() bool {
+	_, ok := m.clearedFields[creativerun.FieldTransientCleanedAt]
+	return ok
+}
+
+// ResetTransientCleanedAt resets all changes to the "transient_cleaned_at" field.
+func (m *CreativeRunMutation) ResetTransientCleanedAt() {
+	m.transient_cleaned_at = nil
+	delete(m.clearedFields, creativerun.FieldTransientCleanedAt)
+}
+
 // Where appends a list predicates to the CreativeRunMutation builder.
 func (m *CreativeRunMutation) Where(ps ...predicate.CreativeRun) {
 	m.predicates = append(m.predicates, ps...)
@@ -10722,7 +11033,7 @@ func (m *CreativeRunMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CreativeRunMutation) Fields() []string {
-	fields := make([]string, 0, 59)
+	fields := make([]string, 0, 65)
 	if m.created_at != nil {
 		fields = append(fields, creativerun.FieldCreatedAt)
 	}
@@ -10777,6 +11088,9 @@ func (m *CreativeRunMutation) Fields() []string {
 	if m.operation != nil {
 		fields = append(fields, creativerun.FieldOperation)
 	}
+	if m.input_count != nil {
+		fields = append(fields, creativerun.FieldInputCount)
+	}
 	if m.requested_output_count != nil {
 		fields = append(fields, creativerun.FieldRequestedOutputCount)
 	}
@@ -10828,8 +11142,20 @@ func (m *CreativeRunMutation) Fields() []string {
 	if m.balance_rate_multiplier != nil {
 		fields = append(fields, creativerun.FieldBalanceRateMultiplier)
 	}
-	if m.plan_group_rate_multiplier_enabled != nil {
-		fields = append(fields, creativerun.FieldPlanGroupRateMultiplierEnabled)
+	if m.estimated_base_amount_usd != nil {
+		fields = append(fields, creativerun.FieldEstimatedBaseAmountUsd)
+	}
+	if m.peak_multiplier != nil {
+		fields = append(fields, creativerun.FieldPeakMultiplier)
+	}
+	if m.dispatch_pending != nil {
+		fields = append(fields, creativerun.FieldDispatchPending)
+	}
+	if m.funding_state != nil {
+		fields = append(fields, creativerun.FieldFundingState)
+	}
+	if m.funding_receipt != nil {
+		fields = append(fields, creativerun.FieldFundingReceipt)
 	}
 	if m.usage_source != nil {
 		fields = append(fields, creativerun.FieldUsageSource)
@@ -10900,6 +11226,9 @@ func (m *CreativeRunMutation) Fields() []string {
 	if m.cancelled_at != nil {
 		fields = append(fields, creativerun.FieldCancelledAt)
 	}
+	if m.transient_cleaned_at != nil {
+		fields = append(fields, creativerun.FieldTransientCleanedAt)
+	}
 	return fields
 }
 
@@ -10944,6 +11273,8 @@ func (m *CreativeRunMutation) Field(name string) (ent.Value, bool) {
 		return m.ServiceTier()
 	case creativerun.FieldOperation:
 		return m.Operation()
+	case creativerun.FieldInputCount:
+		return m.InputCount()
 	case creativerun.FieldRequestedOutputCount:
 		return m.RequestedOutputCount()
 	case creativerun.FieldImagePricing:
@@ -10978,8 +11309,16 @@ func (m *CreativeRunMutation) Field(name string) (ent.Value, bool) {
 		return m.SubscriptionRateMultiplier()
 	case creativerun.FieldBalanceRateMultiplier:
 		return m.BalanceRateMultiplier()
-	case creativerun.FieldPlanGroupRateMultiplierEnabled:
-		return m.PlanGroupRateMultiplierEnabled()
+	case creativerun.FieldEstimatedBaseAmountUsd:
+		return m.EstimatedBaseAmountUsd()
+	case creativerun.FieldPeakMultiplier:
+		return m.PeakMultiplier()
+	case creativerun.FieldDispatchPending:
+		return m.DispatchPending()
+	case creativerun.FieldFundingState:
+		return m.FundingState()
+	case creativerun.FieldFundingReceipt:
+		return m.FundingReceipt()
 	case creativerun.FieldUsageSource:
 		return m.UsageSource()
 	case creativerun.FieldInputTokens:
@@ -11026,6 +11365,8 @@ func (m *CreativeRunMutation) Field(name string) (ent.Value, bool) {
 		return m.CompletedAt()
 	case creativerun.FieldCancelledAt:
 		return m.CancelledAt()
+	case creativerun.FieldTransientCleanedAt:
+		return m.TransientCleanedAt()
 	}
 	return nil, false
 }
@@ -11071,6 +11412,8 @@ func (m *CreativeRunMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldServiceTier(ctx)
 	case creativerun.FieldOperation:
 		return m.OldOperation(ctx)
+	case creativerun.FieldInputCount:
+		return m.OldInputCount(ctx)
 	case creativerun.FieldRequestedOutputCount:
 		return m.OldRequestedOutputCount(ctx)
 	case creativerun.FieldImagePricing:
@@ -11105,8 +11448,16 @@ func (m *CreativeRunMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldSubscriptionRateMultiplier(ctx)
 	case creativerun.FieldBalanceRateMultiplier:
 		return m.OldBalanceRateMultiplier(ctx)
-	case creativerun.FieldPlanGroupRateMultiplierEnabled:
-		return m.OldPlanGroupRateMultiplierEnabled(ctx)
+	case creativerun.FieldEstimatedBaseAmountUsd:
+		return m.OldEstimatedBaseAmountUsd(ctx)
+	case creativerun.FieldPeakMultiplier:
+		return m.OldPeakMultiplier(ctx)
+	case creativerun.FieldDispatchPending:
+		return m.OldDispatchPending(ctx)
+	case creativerun.FieldFundingState:
+		return m.OldFundingState(ctx)
+	case creativerun.FieldFundingReceipt:
+		return m.OldFundingReceipt(ctx)
 	case creativerun.FieldUsageSource:
 		return m.OldUsageSource(ctx)
 	case creativerun.FieldInputTokens:
@@ -11153,6 +11504,8 @@ func (m *CreativeRunMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldCompletedAt(ctx)
 	case creativerun.FieldCancelledAt:
 		return m.OldCancelledAt(ctx)
+	case creativerun.FieldTransientCleanedAt:
+		return m.OldTransientCleanedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown CreativeRun field %s", name)
 }
@@ -11288,6 +11641,13 @@ func (m *CreativeRunMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetOperation(v)
 		return nil
+	case creativerun.FieldInputCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInputCount(v)
+		return nil
 	case creativerun.FieldRequestedOutputCount:
 		v, ok := value.(int)
 		if !ok {
@@ -11407,12 +11767,40 @@ func (m *CreativeRunMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetBalanceRateMultiplier(v)
 		return nil
-	case creativerun.FieldPlanGroupRateMultiplierEnabled:
+	case creativerun.FieldEstimatedBaseAmountUsd:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEstimatedBaseAmountUsd(v)
+		return nil
+	case creativerun.FieldPeakMultiplier:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPeakMultiplier(v)
+		return nil
+	case creativerun.FieldDispatchPending:
 		v, ok := value.(bool)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetPlanGroupRateMultiplierEnabled(v)
+		m.SetDispatchPending(v)
+		return nil
+	case creativerun.FieldFundingState:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFundingState(v)
+		return nil
+	case creativerun.FieldFundingReceipt:
+		v, ok := value.(*billing.TaskFundingReceipt)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFundingReceipt(v)
 		return nil
 	case creativerun.FieldUsageSource:
 		v, ok := value.(string)
@@ -11575,6 +11963,13 @@ func (m *CreativeRunMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCancelledAt(v)
 		return nil
+	case creativerun.FieldTransientCleanedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTransientCleanedAt(v)
+		return nil
 	}
 	return fmt.Errorf("unknown CreativeRun field %s", name)
 }
@@ -11601,6 +11996,9 @@ func (m *CreativeRunMutation) AddedFields() []string {
 	if m.addprovider_id != nil {
 		fields = append(fields, creativerun.FieldProviderID)
 	}
+	if m.addinput_count != nil {
+		fields = append(fields, creativerun.FieldInputCount)
+	}
 	if m.addrequested_output_count != nil {
 		fields = append(fields, creativerun.FieldRequestedOutputCount)
 	}
@@ -11624,6 +12022,12 @@ func (m *CreativeRunMutation) AddedFields() []string {
 	}
 	if m.addbalance_rate_multiplier != nil {
 		fields = append(fields, creativerun.FieldBalanceRateMultiplier)
+	}
+	if m.addestimated_base_amount_usd != nil {
+		fields = append(fields, creativerun.FieldEstimatedBaseAmountUsd)
+	}
+	if m.addpeak_multiplier != nil {
+		fields = append(fields, creativerun.FieldPeakMultiplier)
 	}
 	if m.addinput_tokens != nil {
 		fields = append(fields, creativerun.FieldInputTokens)
@@ -11678,6 +12082,8 @@ func (m *CreativeRunMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedAPIKeyID()
 	case creativerun.FieldProviderID:
 		return m.AddedProviderID()
+	case creativerun.FieldInputCount:
+		return m.AddedInputCount()
 	case creativerun.FieldRequestedOutputCount:
 		return m.AddedRequestedOutputCount()
 	case creativerun.FieldEstimatedCost:
@@ -11694,6 +12100,10 @@ func (m *CreativeRunMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedSubscriptionRateMultiplier()
 	case creativerun.FieldBalanceRateMultiplier:
 		return m.AddedBalanceRateMultiplier()
+	case creativerun.FieldEstimatedBaseAmountUsd:
+		return m.AddedEstimatedBaseAmountUsd()
+	case creativerun.FieldPeakMultiplier:
+		return m.AddedPeakMultiplier()
 	case creativerun.FieldInputTokens:
 		return m.AddedInputTokens()
 	case creativerun.FieldOutputTokens:
@@ -11767,6 +12177,13 @@ func (m *CreativeRunMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddProviderID(v)
 		return nil
+	case creativerun.FieldInputCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddInputCount(v)
+		return nil
 	case creativerun.FieldRequestedOutputCount:
 		v, ok := value.(int)
 		if !ok {
@@ -11822,6 +12239,20 @@ func (m *CreativeRunMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddBalanceRateMultiplier(v)
+		return nil
+	case creativerun.FieldEstimatedBaseAmountUsd:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddEstimatedBaseAmountUsd(v)
+		return nil
+	case creativerun.FieldPeakMultiplier:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPeakMultiplier(v)
 		return nil
 	case creativerun.FieldInputTokens:
 		v, ok := value.(int)
@@ -11926,6 +12357,9 @@ func (m *CreativeRunMutation) ClearedFields() []string {
 	if m.FieldCleared(creativerun.FieldActualCost) {
 		fields = append(fields, creativerun.FieldActualCost)
 	}
+	if m.FieldCleared(creativerun.FieldFundingReceipt) {
+		fields = append(fields, creativerun.FieldFundingReceipt)
+	}
 	if m.FieldCleared(creativerun.FieldUsageSource) {
 		fields = append(fields, creativerun.FieldUsageSource)
 	}
@@ -11955,6 +12389,9 @@ func (m *CreativeRunMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(creativerun.FieldCancelledAt) {
 		fields = append(fields, creativerun.FieldCancelledAt)
+	}
+	if m.FieldCleared(creativerun.FieldTransientCleanedAt) {
+		fields = append(fields, creativerun.FieldTransientCleanedAt)
 	}
 	return fields
 }
@@ -11988,6 +12425,9 @@ func (m *CreativeRunMutation) ClearField(name string) error {
 	case creativerun.FieldActualCost:
 		m.ClearActualCost()
 		return nil
+	case creativerun.FieldFundingReceipt:
+		m.ClearFundingReceipt()
+		return nil
 	case creativerun.FieldUsageSource:
 		m.ClearUsageSource()
 		return nil
@@ -12017,6 +12457,9 @@ func (m *CreativeRunMutation) ClearField(name string) error {
 		return nil
 	case creativerun.FieldCancelledAt:
 		m.ClearCancelledAt()
+		return nil
+	case creativerun.FieldTransientCleanedAt:
+		m.ClearTransientCleanedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown CreativeRun nullable field %s", name)
@@ -12080,6 +12523,9 @@ func (m *CreativeRunMutation) ResetField(name string) error {
 	case creativerun.FieldOperation:
 		m.ResetOperation()
 		return nil
+	case creativerun.FieldInputCount:
+		m.ResetInputCount()
+		return nil
 	case creativerun.FieldRequestedOutputCount:
 		m.ResetRequestedOutputCount()
 		return nil
@@ -12131,8 +12577,20 @@ func (m *CreativeRunMutation) ResetField(name string) error {
 	case creativerun.FieldBalanceRateMultiplier:
 		m.ResetBalanceRateMultiplier()
 		return nil
-	case creativerun.FieldPlanGroupRateMultiplierEnabled:
-		m.ResetPlanGroupRateMultiplierEnabled()
+	case creativerun.FieldEstimatedBaseAmountUsd:
+		m.ResetEstimatedBaseAmountUsd()
+		return nil
+	case creativerun.FieldPeakMultiplier:
+		m.ResetPeakMultiplier()
+		return nil
+	case creativerun.FieldDispatchPending:
+		m.ResetDispatchPending()
+		return nil
+	case creativerun.FieldFundingState:
+		m.ResetFundingState()
+		return nil
+	case creativerun.FieldFundingReceipt:
+		m.ResetFundingReceipt()
 		return nil
 	case creativerun.FieldUsageSource:
 		m.ResetUsageSource()
@@ -12202,6 +12660,9 @@ func (m *CreativeRunMutation) ResetField(name string) error {
 		return nil
 	case creativerun.FieldCancelledAt:
 		m.ResetCancelledAt()
+		return nil
+	case creativerun.FieldTransientCleanedAt:
+		m.ResetTransientCleanedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown CreativeRun field %s", name)
@@ -15854,94 +16315,91 @@ func (m *ErrorPassthroughRuleMutation) ResetEdge(name string) error {
 // GroupMutation represents an operation that mutates the Group nodes in the graph.
 type GroupMutation struct {
 	config
-	op                                      Op
-	typ                                     string
-	id                                      *int64
-	created_at                              *time.Time
-	updated_at                              *time.Time
-	deleted_at                              *time.Time
-	localization                            *accessview.GroupLocalization
-	name                                    *string
-	description                             *string
-	rate_multiplier                         *float64
-	addrate_multiplier                      *float64
-	is_exclusive                            *bool
-	status                                  *string
-	duplicate_operation_id                  *string
-	scheduler_type                          *string
-	advanced_scheduler_overrides            *policy.GroupAdvancedSchedulerOverrides
-	display_brand                           *string
-	allow_image_generation                  *bool
-	routing_policy                          *jsontext.Value
-	appendrouting_policy                    jsontext.Value
-	claude_code_only                        *bool
-	claude_code_allowed_clients             *[]protocol.ClaudeCodeClientType
-	appendclaude_code_allowed_clients       []protocol.ClaudeCodeClientType
-	fallback_group_id                       *int64
-	addfallback_group_id                    *int64
-	fallback_group_id_on_invalid_request    *int64
-	addfallback_group_id_on_invalid_request *int64
-	unavailable_fallback_group_id           *int64
-	addunavailable_fallback_group_id        *int64
-	model_routing                           *map[string][]int64
-	model_routing_enabled                   *bool
-	mcp_xml_inject                          *bool
-	supported_model_scopes                  *[]string
-	appendsupported_model_scopes            []string
-	sort_order                              *int
-	addsort_order                           *int
-	allow_messages_dispatch                 *bool
-	allowed_protocols                       *[]protocol.ProtocolID
-	appendallowed_protocols                 []protocol.ProtocolID
-	protocol_fallbacks                      *map[protocol.ProtocolID][]protocol.ProtocolID
-	responses_image_policy                  *string
-	default_image_model                     *string
-	allow_live                              *bool
-	openai_fast_policy                      *string
-	openai_fast_allowed_tiers               *[]string
-	appendopenai_fast_allowed_tiers         []string
-	openai_fast_disallowed_action           *string
-	anthropic_fast_policy                   *string
-	anthropic_context_1m_policy             *string
-	anthropic_cache_breakpoint_policy       *string
-	anthropic_cache_breakpoint_mode         *string
-	anthropic_cache_ttl_policy              *string
-	force_openai_fast                       *bool
-	require_oauth_only                      *bool
-	require_privacy_set                     *bool
-	default_mapped_model                    *string
-	models_list_config                      *accessview.GroupModelsListConfig
-	availability_probe_config               *accessview.GroupAvailabilityProbeConfig
-	rpm_limit                               *int
-	addrpm_limit                            *int
-	openai_persistent_enabled               *bool
-	max_reasoning_effort                    *string
-	max_reasoning_effort_over_limit         *string
-	reasoning_effort_mappings               *[]accessview.ReasoningEffortMapping
-	appendreasoning_effort_mappings         []accessview.ReasoningEffortMapping
-	session_isolation_enabled               *bool
-	clearedFields                           map[string]struct{}
-	api_keys                                map[int64]struct{}
-	removedapi_keys                         map[int64]struct{}
-	clearedapi_keys                         bool
-	api_key_composite_groups                map[int64]struct{}
-	removedapi_key_composite_groups         map[int64]struct{}
-	clearedapi_key_composite_groups         bool
-	usage_logs                              map[int64]struct{}
-	removedusage_logs                       map[int64]struct{}
-	clearedusage_logs                       bool
-	providers                               map[int64]struct{}
-	removedproviders                        map[int64]struct{}
-	clearedproviders                        bool
-	allowed_users                           map[int64]struct{}
-	removedallowed_users                    map[int64]struct{}
-	clearedallowed_users                    bool
-	disabled_public_users                   map[int64]struct{}
-	removeddisabled_public_users            map[int64]struct{}
-	cleareddisabled_public_users            bool
-	done                                    bool
-	oldValue                                func(context.Context) (*Group, error)
-	predicates                              []predicate.Group
+	op                                Op
+	typ                               string
+	id                                *int64
+	created_at                        *time.Time
+	updated_at                        *time.Time
+	deleted_at                        *time.Time
+	localization                      *accessview.GroupLocalization
+	name                              *string
+	description                       *string
+	rate_multiplier                   *float64
+	addrate_multiplier                *float64
+	is_exclusive                      *bool
+	status                            *string
+	duplicate_operation_id            *string
+	scheduler_type                    *string
+	advanced_scheduler_overrides      *policy.GroupAdvancedSchedulerOverrides
+	display_brand                     *string
+	allow_image_generation            *bool
+	routing_policy                    *jsontext.Value
+	appendrouting_policy              jsontext.Value
+	claude_code_only                  *bool
+	claude_code_allowed_clients       *[]protocol.ClaudeCodeClientType
+	appendclaude_code_allowed_clients []protocol.ClaudeCodeClientType
+	fallback_group_id                 *int64
+	addfallback_group_id              *int64
+	unavailable_fallback_group_id     *int64
+	addunavailable_fallback_group_id  *int64
+	model_routing                     *map[string][]int64
+	model_routing_enabled             *bool
+	mcp_xml_inject                    *bool
+	supported_model_scopes            *[]string
+	appendsupported_model_scopes      []string
+	sort_order                        *int
+	addsort_order                     *int
+	allow_messages_dispatch           *bool
+	allowed_protocols                 *[]protocol.ProtocolID
+	appendallowed_protocols           []protocol.ProtocolID
+	protocol_fallbacks                *map[protocol.ProtocolID][]protocol.ProtocolID
+	responses_image_policy            *string
+	default_image_model               *string
+	openai_fast_policy                *string
+	openai_fast_allowed_tiers         *[]string
+	appendopenai_fast_allowed_tiers   []string
+	openai_fast_disallowed_action     *string
+	anthropic_fast_policy             *string
+	anthropic_context_1m_policy       *string
+	anthropic_cache_breakpoint_policy *string
+	anthropic_cache_breakpoint_mode   *string
+	anthropic_cache_ttl_policy        *string
+	force_openai_fast                 *bool
+	require_oauth_only                *bool
+	require_privacy_set               *bool
+	default_mapped_model              *string
+	models_list_config                *accessview.GroupModelsListConfig
+	availability_probe_config         *accessview.GroupAvailabilityProbeConfig
+	rpm_limit                         *int
+	addrpm_limit                      *int
+	openai_persistent_enabled         *bool
+	max_reasoning_effort              *string
+	max_reasoning_effort_over_limit   *string
+	reasoning_effort_mappings         *[]accessview.ReasoningEffortMapping
+	appendreasoning_effort_mappings   []accessview.ReasoningEffortMapping
+	session_isolation_enabled         *bool
+	clearedFields                     map[string]struct{}
+	api_keys                          map[int64]struct{}
+	removedapi_keys                   map[int64]struct{}
+	clearedapi_keys                   bool
+	api_key_composite_groups          map[int64]struct{}
+	removedapi_key_composite_groups   map[int64]struct{}
+	clearedapi_key_composite_groups   bool
+	usage_logs                        map[int64]struct{}
+	removedusage_logs                 map[int64]struct{}
+	clearedusage_logs                 bool
+	providers                         map[int64]struct{}
+	removedproviders                  map[int64]struct{}
+	clearedproviders                  bool
+	allowed_users                     map[int64]struct{}
+	removedallowed_users              map[int64]struct{}
+	clearedallowed_users              bool
+	disabled_public_users             map[int64]struct{}
+	removeddisabled_public_users      map[int64]struct{}
+	cleareddisabled_public_users      bool
+	done                              bool
+	oldValue                          func(context.Context) (*Group, error)
+	predicates                        []predicate.Group
 }
 
 var _ ent.Mutation = (*GroupMutation)(nil)
@@ -16840,76 +17298,6 @@ func (m *GroupMutation) ResetFallbackGroupID() {
 	delete(m.clearedFields, group.FieldFallbackGroupID)
 }
 
-// SetFallbackGroupIDOnInvalidRequest sets the "fallback_group_id_on_invalid_request" field.
-func (m *GroupMutation) SetFallbackGroupIDOnInvalidRequest(i int64) {
-	m.fallback_group_id_on_invalid_request = &i
-	m.addfallback_group_id_on_invalid_request = nil
-}
-
-// FallbackGroupIDOnInvalidRequest returns the value of the "fallback_group_id_on_invalid_request" field in the mutation.
-func (m *GroupMutation) FallbackGroupIDOnInvalidRequest() (r int64, exists bool) {
-	v := m.fallback_group_id_on_invalid_request
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldFallbackGroupIDOnInvalidRequest returns the old "fallback_group_id_on_invalid_request" field's value of the Group entity.
-// If the Group object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *GroupMutation) OldFallbackGroupIDOnInvalidRequest(ctx context.Context) (v *int64, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldFallbackGroupIDOnInvalidRequest is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldFallbackGroupIDOnInvalidRequest requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldFallbackGroupIDOnInvalidRequest: %w", err)
-	}
-	return oldValue.FallbackGroupIDOnInvalidRequest, nil
-}
-
-// AddFallbackGroupIDOnInvalidRequest adds i to the "fallback_group_id_on_invalid_request" field.
-func (m *GroupMutation) AddFallbackGroupIDOnInvalidRequest(i int64) {
-	if m.addfallback_group_id_on_invalid_request != nil {
-		*m.addfallback_group_id_on_invalid_request += i
-	} else {
-		m.addfallback_group_id_on_invalid_request = &i
-	}
-}
-
-// AddedFallbackGroupIDOnInvalidRequest returns the value that was added to the "fallback_group_id_on_invalid_request" field in this mutation.
-func (m *GroupMutation) AddedFallbackGroupIDOnInvalidRequest() (r int64, exists bool) {
-	v := m.addfallback_group_id_on_invalid_request
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// ClearFallbackGroupIDOnInvalidRequest clears the value of the "fallback_group_id_on_invalid_request" field.
-func (m *GroupMutation) ClearFallbackGroupIDOnInvalidRequest() {
-	m.fallback_group_id_on_invalid_request = nil
-	m.addfallback_group_id_on_invalid_request = nil
-	m.clearedFields[group.FieldFallbackGroupIDOnInvalidRequest] = struct{}{}
-}
-
-// FallbackGroupIDOnInvalidRequestCleared returns if the "fallback_group_id_on_invalid_request" field was cleared in this mutation.
-func (m *GroupMutation) FallbackGroupIDOnInvalidRequestCleared() bool {
-	_, ok := m.clearedFields[group.FieldFallbackGroupIDOnInvalidRequest]
-	return ok
-}
-
-// ResetFallbackGroupIDOnInvalidRequest resets all changes to the "fallback_group_id_on_invalid_request" field.
-func (m *GroupMutation) ResetFallbackGroupIDOnInvalidRequest() {
-	m.fallback_group_id_on_invalid_request = nil
-	m.addfallback_group_id_on_invalid_request = nil
-	delete(m.clearedFields, group.FieldFallbackGroupIDOnInvalidRequest)
-}
-
 // SetUnavailableFallbackGroupID sets the "unavailable_fallback_group_id" field.
 func (m *GroupMutation) SetUnavailableFallbackGroupID(i int64) {
 	m.unavailable_fallback_group_id = &i
@@ -17401,42 +17789,6 @@ func (m *GroupMutation) OldDefaultImageModel(ctx context.Context) (v string, err
 // ResetDefaultImageModel resets all changes to the "default_image_model" field.
 func (m *GroupMutation) ResetDefaultImageModel() {
 	m.default_image_model = nil
-}
-
-// SetAllowLive sets the "allow_live" field.
-func (m *GroupMutation) SetAllowLive(b bool) {
-	m.allow_live = &b
-}
-
-// AllowLive returns the value of the "allow_live" field in the mutation.
-func (m *GroupMutation) AllowLive() (r bool, exists bool) {
-	v := m.allow_live
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldAllowLive returns the old "allow_live" field's value of the Group entity.
-// If the Group object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *GroupMutation) OldAllowLive(ctx context.Context) (v bool, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldAllowLive is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldAllowLive requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldAllowLive: %w", err)
-	}
-	return oldValue.AllowLive, nil
-}
-
-// ResetAllowLive resets all changes to the "allow_live" field.
-func (m *GroupMutation) ResetAllowLive() {
-	m.allow_live = nil
 }
 
 // SetOpenaiFastPolicy sets the "openai_fast_policy" field.
@@ -18567,7 +18919,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 51)
+	fields := make([]string, 0, 49)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -18622,9 +18974,6 @@ func (m *GroupMutation) Fields() []string {
 	if m.fallback_group_id != nil {
 		fields = append(fields, group.FieldFallbackGroupID)
 	}
-	if m.fallback_group_id_on_invalid_request != nil {
-		fields = append(fields, group.FieldFallbackGroupIDOnInvalidRequest)
-	}
 	if m.unavailable_fallback_group_id != nil {
 		fields = append(fields, group.FieldUnavailableFallbackGroupID)
 	}
@@ -18657,9 +19006,6 @@ func (m *GroupMutation) Fields() []string {
 	}
 	if m.default_image_model != nil {
 		fields = append(fields, group.FieldDefaultImageModel)
-	}
-	if m.allow_live != nil {
-		fields = append(fields, group.FieldAllowLive)
 	}
 	if m.openai_fast_policy != nil {
 		fields = append(fields, group.FieldOpenaiFastPolicy)
@@ -18765,8 +19111,6 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.ClaudeCodeAllowedClients()
 	case group.FieldFallbackGroupID:
 		return m.FallbackGroupID()
-	case group.FieldFallbackGroupIDOnInvalidRequest:
-		return m.FallbackGroupIDOnInvalidRequest()
 	case group.FieldUnavailableFallbackGroupID:
 		return m.UnavailableFallbackGroupID()
 	case group.FieldModelRouting:
@@ -18789,8 +19133,6 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.ResponsesImagePolicy()
 	case group.FieldDefaultImageModel:
 		return m.DefaultImageModel()
-	case group.FieldAllowLive:
-		return m.AllowLive()
 	case group.FieldOpenaiFastPolicy:
 		return m.OpenaiFastPolicy()
 	case group.FieldOpenaiFastAllowedTiers:
@@ -18876,8 +19218,6 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldClaudeCodeAllowedClients(ctx)
 	case group.FieldFallbackGroupID:
 		return m.OldFallbackGroupID(ctx)
-	case group.FieldFallbackGroupIDOnInvalidRequest:
-		return m.OldFallbackGroupIDOnInvalidRequest(ctx)
 	case group.FieldUnavailableFallbackGroupID:
 		return m.OldUnavailableFallbackGroupID(ctx)
 	case group.FieldModelRouting:
@@ -18900,8 +19240,6 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldResponsesImagePolicy(ctx)
 	case group.FieldDefaultImageModel:
 		return m.OldDefaultImageModel(ctx)
-	case group.FieldAllowLive:
-		return m.OldAllowLive(ctx)
 	case group.FieldOpenaiFastPolicy:
 		return m.OldOpenaiFastPolicy(ctx)
 	case group.FieldOpenaiFastAllowedTiers:
@@ -19077,13 +19415,6 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetFallbackGroupID(v)
 		return nil
-	case group.FieldFallbackGroupIDOnInvalidRequest:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetFallbackGroupIDOnInvalidRequest(v)
-		return nil
 	case group.FieldUnavailableFallbackGroupID:
 		v, ok := value.(int64)
 		if !ok {
@@ -19160,13 +19491,6 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDefaultImageModel(v)
-		return nil
-	case group.FieldAllowLive:
-		v, ok := value.(bool)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetAllowLive(v)
 		return nil
 	case group.FieldOpenaiFastPolicy:
 		v, ok := value.(string)
@@ -19322,9 +19646,6 @@ func (m *GroupMutation) AddedFields() []string {
 	if m.addfallback_group_id != nil {
 		fields = append(fields, group.FieldFallbackGroupID)
 	}
-	if m.addfallback_group_id_on_invalid_request != nil {
-		fields = append(fields, group.FieldFallbackGroupIDOnInvalidRequest)
-	}
 	if m.addunavailable_fallback_group_id != nil {
 		fields = append(fields, group.FieldUnavailableFallbackGroupID)
 	}
@@ -19346,8 +19667,6 @@ func (m *GroupMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedRateMultiplier()
 	case group.FieldFallbackGroupID:
 		return m.AddedFallbackGroupID()
-	case group.FieldFallbackGroupIDOnInvalidRequest:
-		return m.AddedFallbackGroupIDOnInvalidRequest()
 	case group.FieldUnavailableFallbackGroupID:
 		return m.AddedUnavailableFallbackGroupID()
 	case group.FieldSortOrder:
@@ -19376,13 +19695,6 @@ func (m *GroupMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddFallbackGroupID(v)
-		return nil
-	case group.FieldFallbackGroupIDOnInvalidRequest:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.AddFallbackGroupIDOnInvalidRequest(v)
 		return nil
 	case group.FieldUnavailableFallbackGroupID:
 		v, ok := value.(int64)
@@ -19431,9 +19743,6 @@ func (m *GroupMutation) ClearedFields() []string {
 	if m.FieldCleared(group.FieldFallbackGroupID) {
 		fields = append(fields, group.FieldFallbackGroupID)
 	}
-	if m.FieldCleared(group.FieldFallbackGroupIDOnInvalidRequest) {
-		fields = append(fields, group.FieldFallbackGroupIDOnInvalidRequest)
-	}
 	if m.FieldCleared(group.FieldUnavailableFallbackGroupID) {
 		fields = append(fields, group.FieldUnavailableFallbackGroupID)
 	}
@@ -19471,9 +19780,6 @@ func (m *GroupMutation) ClearField(name string) error {
 		return nil
 	case group.FieldFallbackGroupID:
 		m.ClearFallbackGroupID()
-		return nil
-	case group.FieldFallbackGroupIDOnInvalidRequest:
-		m.ClearFallbackGroupIDOnInvalidRequest()
 		return nil
 	case group.FieldUnavailableFallbackGroupID:
 		m.ClearUnavailableFallbackGroupID()
@@ -19543,9 +19849,6 @@ func (m *GroupMutation) ResetField(name string) error {
 	case group.FieldFallbackGroupID:
 		m.ResetFallbackGroupID()
 		return nil
-	case group.FieldFallbackGroupIDOnInvalidRequest:
-		m.ResetFallbackGroupIDOnInvalidRequest()
-		return nil
 	case group.FieldUnavailableFallbackGroupID:
 		m.ResetUnavailableFallbackGroupID()
 		return nil
@@ -19578,9 +19881,6 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldDefaultImageModel:
 		m.ResetDefaultImageModel()
-		return nil
-	case group.FieldAllowLive:
-		m.ResetAllowLive()
 		return nil
 	case group.FieldOpenaiFastPolicy:
 		m.ResetOpenaiFastPolicy()
@@ -30021,6 +30321,8 @@ type ProviderMutation struct {
 	session_window_start        *time.Time
 	session_window_end          *time.Time
 	session_window_status       *string
+	version                     *int64
+	addversion                  *int64
 	clearedFields               map[string]struct{}
 	groups                      map[int64]struct{}
 	removedgroups               map[int64]struct{}
@@ -31487,6 +31789,62 @@ func (m *ProviderMutation) ResetSessionWindowStatus() {
 	delete(m.clearedFields, provider.FieldSessionWindowStatus)
 }
 
+// SetVersion sets the "version" field.
+func (m *ProviderMutation) SetVersion(i int64) {
+	m.version = &i
+	m.addversion = nil
+}
+
+// Version returns the value of the "version" field in the mutation.
+func (m *ProviderMutation) Version() (r int64, exists bool) {
+	v := m.version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersion returns the old "version" field's value of the Provider entity.
+// If the Provider object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMutation) OldVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersion: %w", err)
+	}
+	return oldValue.Version, nil
+}
+
+// AddVersion adds i to the "version" field.
+func (m *ProviderMutation) AddVersion(i int64) {
+	if m.addversion != nil {
+		*m.addversion += i
+	} else {
+		m.addversion = &i
+	}
+}
+
+// AddedVersion returns the value that was added to the "version" field in this mutation.
+func (m *ProviderMutation) AddedVersion() (r int64, exists bool) {
+	v := m.addversion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVersion resets all changes to the "version" field.
+func (m *ProviderMutation) ResetVersion() {
+	m.version = nil
+	m.addversion = nil
+}
+
 // AddGroupIDs adds the "groups" edge to the Group entity by ids.
 func (m *ProviderMutation) AddGroupIDs(ids ...int64) {
 	if m.groups == nil {
@@ -31656,7 +32014,7 @@ func (m *ProviderMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ProviderMutation) Fields() []string {
-	fields := make([]string, 0, 29)
+	fields := make([]string, 0, 30)
 	if m.created_at != nil {
 		fields = append(fields, provider.FieldCreatedAt)
 	}
@@ -31744,6 +32102,9 @@ func (m *ProviderMutation) Fields() []string {
 	if m.session_window_status != nil {
 		fields = append(fields, provider.FieldSessionWindowStatus)
 	}
+	if m.version != nil {
+		fields = append(fields, provider.FieldVersion)
+	}
 	return fields
 }
 
@@ -31810,6 +32171,8 @@ func (m *ProviderMutation) Field(name string) (ent.Value, bool) {
 		return m.SessionWindowEnd()
 	case provider.FieldSessionWindowStatus:
 		return m.SessionWindowStatus()
+	case provider.FieldVersion:
+		return m.Version()
 	}
 	return nil, false
 }
@@ -31877,6 +32240,8 @@ func (m *ProviderMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldSessionWindowEnd(ctx)
 	case provider.FieldSessionWindowStatus:
 		return m.OldSessionWindowStatus(ctx)
+	case provider.FieldVersion:
+		return m.OldVersion(ctx)
 	}
 	return nil, fmt.Errorf("unknown Provider field %s", name)
 }
@@ -32089,6 +32454,13 @@ func (m *ProviderMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSessionWindowStatus(v)
 		return nil
+	case provider.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersion(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Provider field %s", name)
 }
@@ -32112,6 +32484,9 @@ func (m *ProviderMutation) AddedFields() []string {
 	if m.addrate_multiplier != nil {
 		fields = append(fields, provider.FieldRateMultiplier)
 	}
+	if m.addversion != nil {
+		fields = append(fields, provider.FieldVersion)
+	}
 	return fields
 }
 
@@ -32130,6 +32505,8 @@ func (m *ProviderMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedPriority()
 	case provider.FieldRateMultiplier:
 		return m.AddedRateMultiplier()
+	case provider.FieldVersion:
+		return m.AddedVersion()
 	}
 	return nil, false
 }
@@ -32173,6 +32550,13 @@ func (m *ProviderMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddRateMultiplier(v)
+		return nil
+	case provider.FieldVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVersion(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Provider numeric field %s", name)
@@ -32386,6 +32770,9 @@ func (m *ProviderMutation) ResetField(name string) error {
 		return nil
 	case provider.FieldSessionWindowStatus:
 		m.ResetSessionWindowStatus()
+		return nil
+	case provider.FieldVersion:
+		m.ResetVersion()
 		return nil
 	}
 	return fmt.Errorf("unknown Provider field %s", name)

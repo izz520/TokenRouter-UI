@@ -34,9 +34,9 @@ import (
 // http_routes_admin.go mounts administrator endpoints and assigns their shared
 // and operation-specific guards. Administrator routes inherit administrator
 // authentication, panel limits, audit, and provider terminology handling before
-// module registration. Sensitive plugin, provider, proxy, backup, data-management, and
-// team operations additionally receive the shared step-up guard at the
-// registrar or individual route that requires it.
+// module registration. Sensitive plugin, provider, proxy, settings, backup,
+// system, and team operations additionally receive the shared
+// step-up guard at the registrar or individual route that requires it.
 
 // provideAdminRouteMount returns administrator registration under /api/v1/admin
 // using constructed handlers. The callback installs administrator, panel,
@@ -52,7 +52,6 @@ func provideAdminRouteMount(eAdminTLSFingerprintProfile *routeegress.TLSFingerpr
 	eAdminAntigravityOAuth *routeprovider.AntigravityOAuthHandler,
 	eAdminErrorPassthrough *routegateway.ErrorPassthroughHandler,
 	eAdminCodexInviteReset *routeprovider.CodexInviteResetHandler,
-	eAdminDataManagement *routebackup.DataManagementHandler,
 	eAdminProviderArchive *routeprovider.ArchiveHandler,
 	eAdminUserAttribute *routeidentity.UserAttributeHandler,
 	eAdminUpstreamUsage *routeprovider.UpstreamUsageHandler,
@@ -75,7 +74,6 @@ func provideAdminRouteMount(eAdminTLSFingerprintProfile *routeegress.TLSFingerpr
 	ePreAggregation *routesettings.PreAggregationHandler,
 	eCreativeSettings *routecreative.SettingsHandler,
 	eGatewaySettings *routegateway.RuntimeSettingsHandler,
-	eIdentitySettings *routeidentity.AdminKeySettingsHandler,
 	eProviderSettings *routeprovider.RuntimeSettingsHandler,
 	ePanelSettings *serverhttp.PanelSettingsHandler,
 	eAdminSystem *routeops.SystemHandler,
@@ -190,9 +188,8 @@ func provideAdminRouteMount(eAdminTLSFingerprintProfile *routeegress.TLSFingerpr
 			// System settings.
 			{
 				adminSettings := admin.Group("/settings")
-				routesettings.RegisterSettingsSettingsRoutes(adminSettings, eAdminSetting, ePreAggregation)
+				routesettings.RegisterSettingsSettingsRoutes(adminSettings, eAdminSetting, ePreAggregation, security.StepUp)
 				routecreative.RegisterCreativeSettingsRoutes(adminSettings, eCreativeSettings)
-				routeidentity.RegisterIdentitySettingsRoutes(adminSettings, eIdentitySettings)
 				routeprovider.RegisterProviderSettingsRoutes(adminSettings, eProviderSettings)
 				serverhttp.RegisterPanelSettingsRoutes(adminSettings, ePanelSettings)
 				routegateway.RegisterGatewaySettingsRoutes(adminSettings, eGatewaySettings)
@@ -200,9 +197,9 @@ func provideAdminRouteMount(eAdminTLSFingerprintProfile *routeegress.TLSFingerpr
 				routesearch.RegisterSettingsRoutes(adminSettings, eSearch)
 			}
 
-			// Data management.
+			// Retired data-management wildcard returning 410 Gone.
 			{
-				routebackup.RegisterDataManagementRoutes(admin, eAdminDataManagement, security.StepUp)
+				routebackup.RegisterDataManagementRoutes(admin)
 			}
 
 			// Database backup and restore.
@@ -217,7 +214,7 @@ func provideAdminRouteMount(eAdminTLSFingerprintProfile *routeegress.TLSFingerpr
 
 			// System administration.
 			{
-				routeops.RegisterSystemRoutes(admin, eAdminSystem)
+				routeops.RegisterSystemRoutes(admin, eAdminSystem, security.StepUp)
 			}
 
 			// Subscription management.

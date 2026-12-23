@@ -189,6 +189,17 @@ export default {
         actualCost: '实际消费',
       },
     },
+    marketplaceMetrics: {
+      title: '模型广场运行数据样本阈值',
+      description:
+        '适用于全站所有分组。样本不足的时段以虚线标记，仍计入区间均值。任一项设为 0 可关闭该项判断。',
+      minSamples: '最低有效样本数',
+      minSamplesHint: '首字延迟、输出速度和总耗时分别统计有效样本，缓存命中率按请求数判断。',
+      minInputTokens: '最低输入 Token 数',
+      minInputTokensHint:
+        '仅用于缓存命中率，包含普通输入、缓存写入和缓存读取。请求数或输入量低于阈值时均会标记。',
+      invalidThreshold: '模型广场样本阈值必须是 0 到 {max} 之间的整数。',
+    },
     marketplaceAvailability: {
       title: '模型广场可用率',
       description: '调整公开模型广场可用率条的统计窗口和柱状粒度，保存后下次刷新模型广场立即生效。',
@@ -1354,28 +1365,6 @@ export default {
       metricsInterval: '采集频率（秒）',
       metricsIntervalHint: '系统/请求指标采集频率（60-3600 秒）',
     },
-    adminApiKey: {
-      title: '管理员 API Key',
-      description: '用于外部系统集成的全局 API Key，拥有完整的管理员权限',
-      notConfigured: '尚未配置管理员 API Key',
-      configured: '管理员 API Key 已启用',
-      currentKey: '当前密钥',
-      regenerate: '重新生成',
-      regenerating: '生成中...',
-      delete: '删除',
-      deleting: '删除中...',
-      create: '创建密钥',
-      creating: '创建中...',
-      regenerateConfirm: '确定要重新生成吗？当前密钥将立即失效。',
-      deleteConfirm: '确定要删除管理员 API Key 吗？外部集成将停止工作。',
-      keyGenerated: '新的管理员 API Key 已生成',
-      keyDeleted: '管理员 API Key 已删除',
-      copyKey: '复制密钥',
-      keyCopied: '密钥已复制到剪贴板',
-      keyWarning: '此密钥仅显示一次，请立即复制保存。',
-      securityWarning: '警告：此密钥拥有完整的管理员权限，请妥善保管。',
-      usage: '使用方法：在请求头中添加 x-api-key: <your-admin-api-key>',
-    },
     overloadCooldown: {
       title: '529 过载冷却',
       description: '配置上游返回 529（过载）时的提供商调度暂停策略',
@@ -1650,14 +1639,15 @@ export default {
       title: '使用记录',
       description: '与终端用户可见的用量及失败请求记录相关的设置。',
     },
-    chatCostGuard: {
-      title: '对话费用保护',
-      description: '在转发对话请求前估算预期费用，并在请求执行期间通过 Redis 软预占控制并发透支。',
-      enabled: '启用对话费用保护',
+    apiCostGuard: {
+      title: 'API 请求费用保护',
+      description: '转发前估算对话和生图费用，临时预占额度以减少并发透支。创作台任务独立预占。',
+      enabled: '启用 API 请求费用保护',
       enabledHint:
-        '开启后，文本和 Gemini 生成请求会在转发前校验单次费用上限，并在请求运行期间预占估算费用。',
+        '适用于文本对话、Images 生成和编辑、Gemini 生成及 Responses 每轮请求。可选生图工具按对话预估。',
       maxRequestCost: '单次请求费用上限',
-      maxRequestCostHint: '拒绝预估费用超过该上限的请求。设为 0 表示不限制单次请求费用。',
+      maxRequestCostHint:
+        '首选资金来源的预估费用或各来源的预占合计超过上限时，拒绝请求。实际费用可能更高。设为 0 取消单次上限。',
       overdraftTolerance: '小额透支容忍度',
       overdraftToleranceHint: '并发预占时允许的额外余额缓冲额度，超过后拒绝新请求。默认为 10。',
       estimateMultiplier: '估算倍率系数',

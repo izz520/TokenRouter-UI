@@ -50,10 +50,12 @@ Grok 平台名固定为 `grok`，正式支持两类提供商（其余通用类�
 ### 图片与视频请求格式
 
 - 能力校验与推理控制：图片请求校验最终模型 image 输出模态；Composer 可调推理读[统一模型属性](model_catalog_and_marketplace.md#model_attributes)的 `reasoning_options`（空集清理，未知保留），图转文与 `logprobs`/`stop` 按平台规则处理。
-- 参考图字段兼容：JSON 图片编辑与视频生成可在 `image`、`images`、`reference_images` 和 `mask` 提供参考图；标准 xAI 用 `url`，兼容旧 `image_url` 并在转发前归一为 `url`（并存时优先非空 `url`），multipart 上传文件转为 `url` data URL。
+- 参考图字段兼容：JSON 图片编辑与视频生成可在 `image`、`images`、`reference_images` 和 `mask` 提供参考图；标准 xAI 用 `url`，兼容旧 `image_url` 并在转发前归一为 `url`（并存时优先非空 `url`），图片编辑的 multipart 上传从已解析 IR 直接编码为 `url` data URL，视频继续按自身字段解析。
+- Gemini 生图与创作台通过[生图 IR](../architecture/protocol_conversion.md#image_conversion)选择 xAI JSON 方言，复用媒体资格与健康观测。原生与转换均从同一份 Images 文档读取成图、尺寸与用量，视频任务独立按状态结算。
 - 创作台 `generate`：走 `/v1/images/generations`。
 - 创作台 `edit`：走 xAI JSON `POST /v1/images/edits`（不用 OpenAI multipart），单图用 `image: {"type":"image_url","url":"data:image/png;base64,..."}`，多图用 `images` 数组（最多 3 张源图）。
-- 图片按请求分辨率标识计价，显式小数档位独立于像素尺寸分档。质量 `auto` 或缺省原样发送，生成与编辑分别预估为 low 与 medium，明确回执优先。旧型号可显式引用固定质量目录价。输入图片按实际提交张数另计，见[媒体单价](model_catalog_and_marketplace.md#媒体单价与特例规则)。
+- 图片按[最终出站分辨率计价](../domains/routing_and_billing.md#image_billing_dimensions)，显式 `resolution` 优先，其次从 `size` 适配，无指定档位时按原生默认 `1K`。
+- 原生请求的显式质量不在模型声明的可选范围内时，转发前拒绝。质量 `auto` 或缺省原样发送，生成与编辑分别预估为 low 与 medium，明确回执优先。旧型号可显式引用固定质量目录价。输入图片按实际提交张数另计，见[媒体单价](model_catalog_and_marketplace.md#媒体单价与特例规则)。
 - 创作台字段保留：`edit` 保留 `model`、`prompt`、`resolution`、`aspect_ratio`，固定 `response_format: "b64_json"` 并从 `data[].b64_json` 解析输出。
 
 ### 媒体提供商资格与错误
@@ -64,7 +66,7 @@ Grok 平台名固定为 `grok`，正式支持两类提供商（其余通用类�
 | OAuth 提供商 | 须有 xAI 计费探测给出的明确付费证据；Free、禁止访问、未观测、格式错误或结论不明确均不承接新媒体生成（仅出现每周用量周期不能证明付费） |
 | 首次探测与覆盖 | 导入时主动探测，未观测 OAuth 在首次媒体转发前探测；管理员可通过 `extra.grok_media_eligible`（`true`/`false`/`null` 恢复探测，省略保留）覆盖 |
 | 无合格提供商 | 媒体端点返回 HTTP `503`，错误类型 `grok_media_no_eligible_provider`（不影响聊天及已有视频状态查询） |
-| 空图片响应与 `405` | 图片接口成功须至少含 1 张有效图片，空 HTTP `200` 触发 failover；端点返回 `405` 时未输出前换号，非池模式临时排除 30 分钟（公共池跳过默认冷却，`405` 不写模型级冷却） |
+| 空图片响应与 `405` | 图片接口成功须至少含 1 张有效图片，原生、跨协议及创作台收到合法的 HTTP `200` 空 `data` 数组时才按空结果切换，格式错误或成图后交付失败不重提；端点返回 `405` 时未输出前换号，非池模式临时排除 30 分钟（公共池跳过默认冷却，`405` 不写模型级冷却） |
 
 ### 搜索与 Voice
 
@@ -77,9 +79,10 @@ Grok 平台名固定为 `grok`，正式支持两类提供商（其余通用类�
 ### 异步视频任务归属与结算
 
 1. 任务标识与绑定：创建后按 `request_id` > `id` > `task_id`（含 `data.*`/`video.*`）提取标识，按「规范化任务 ID + `user_id` + `api_key_id`」持久化分组与提供商绑定。
-2. 直连查询与映射兜底：后续查询与下载直连原提供商不重调度；复合 Key 映射被删后仍按绑定构造最小 Grok 分组视图（不要求新媒体资格，照常校验 Key/用户/归属）。
+2. 直连查询与映射兜底：后续查询与下载只加载原提供商并获取其并发槽。原提供商不可用时返回原有 404，禁止删除、续写或迁移任务绑定。复合 Key 映射被删后仍按绑定构造最小 Grok 分组视图（不要求新媒体资格，照常校验 Key/用户/归属）。
 3. 安全下载：视频 content 先确认状态，再由服务端携带上游凭据代理下载并安全透传 Range 与内容头，不向客户端暴露上游 URL 或 bearer token。
 4. 一次性结算：创建仅存快照（模型、计费模型、分辨率、时长、创建时间）不立即扣费；查询或下载首次见官方 `status=done` 且含 `video.url` 时，通过 Redis `SET NX` 抢占结算权（持久化失败时释放重试，用任务 ID 派生稳定 request ID 防重扣）。
+   下载先校验状态与地址，在第二次交换前提交已确认的完成快照。下载失败、断连及 Range 重读不撤销完成事实。已认领任务遇到队列拒绝时同步执行，记录失败或异常时使用独立超时释放认领。进程突然退出仍受现有认领有效期约束。
 5. 结算字段兜底：模型与时长优先取完成响应，分辨率取创建快照；时长缺失回退创建快照再用 8 秒，分辨率仅空值默认 `480p`。自定义标签（提交校验 ≤50 字符、无控制字符）与完整正数秒数直通计费（不限 15 秒）；缺模型用官方默认族。
 6. 状态摘要持久化：每次状态查询先于计费更新摘要，`done`/`failed`/`expired`/取消均记终态（含零费用失败与已计费再查，见[请求 ID 与请求查询](../operations/request_lookup.md#request_storage)）。
 7. 视频价卡解析：媒体路由模型不影响账单模型；视频价卡按「分辨率档位 > 显式默认价 > 不可用 > 目录同型号同分辨率每秒价」解析，`video` 按「数量 × 时长」、按次按数量，叠加常规倍率（`2K` 保留图片几何与视频计费双义）。

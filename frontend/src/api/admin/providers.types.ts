@@ -1,16 +1,8 @@
 import type { Proxy, ProxyProtocol } from '@/api/admin/proxies.types'
 import type { PaginatedResponse } from '@/api/common.types'
-import type {
-  ClaudeCodeClientType,
-  Group,
-  GroupAdvancedSchedulerOverrides,
-} from '@/api/groups.types'
-import { ALL_CLAUDE_CODE_CLIENT_TYPES, normalizeClaudeCodeClientTypes } from '@/api/groups.types'
+import type { Group, GroupAdvancedSchedulerOverrides } from '@/api/groups.types'
 import type { ProtocolID } from '@/api/protocols.types'
 import type { ModelStat, EndpointStat } from '@/api/usage.types'
-
-export { ALL_CLAUDE_CODE_CLIENT_TYPES, normalizeClaudeCodeClientTypes }
-export type { ClaudeCodeClientType }
 
 // providers.types.ts describes upstream providers, their credentials, and observed
 // scheduling or quota state. Administrator reads expose redacted credential metadata,
@@ -189,11 +181,9 @@ export interface Provider {
   notes?: string | null // Administrator record notes.
   platform: ProviderPlatform // Upstream service platform.
   type: ProviderType // Record kind discriminator.
-  // Response credentials are redacted: access_token / refresh_token / id_token / api_key
-  // / session_key / cookie / aws_secret_access_key / aws_session_token /
-  // service_account_json / service_account / private_key / new_api_user_access_token are
-  // omitted from the response; credentials_status.has_<key> reports whether each secret
-  // exists in the stored provider credentials instead.
+  // Responses omit sensitive credentials, including model keys, wallet tokens and
+  // getoken_balance_query_key. Each credentials_status.has_<key> flag indicates
+  // whether a secret is configured.
   credentials?: Record<string, unknown> // Upstream authentication fields.
   credentials_status?: Record<string, boolean> // Stored secret presence flags.
   ollama_cloud_usage?: OllamaCloudUsageState // Ollama usage refresh state.
@@ -562,6 +552,7 @@ export type UpstreamUsageAdapter =
   | 'new_api'
   | 'zivv'
   | 'derouter'
+  | 'getoken'
   | 'kimi_balance'
   | 'kimi_coding'
   | 'zhipu_coding'
@@ -733,9 +724,16 @@ export interface OpenAINativeCompactionV2State {
   openai_native_compaction_v2_mode?: OpenAICompactMode // Native compaction capability policy.
 }
 
+// ResponsesZstdSettings applies only to outgoing OpenAI API key Responses JSON.
+export interface ResponsesZstdSettings {
+  openai_responses_zstd_enabled: boolean // Opt in to request compression.
+  openai_responses_zstd_min_bytes: number // Minimum final JSON size in bytes.
+  openai_responses_zstd_level: 1 | 3 | 6 | 10 // One representative value per encoder preset.
+}
+
 // OpenAITextProtocolState describes forced text routing and Responses continuation
 // support.
-export interface OpenAITextProtocolState {
+export interface OpenAITextProtocolState extends Partial<ResponsesZstdSettings> {
   openai_text_route_mode?: OpenAITextRouteMode // Text protocol routing policy.
   openai_responses_continuation_supported?: boolean // Responses continuation capability.
 }

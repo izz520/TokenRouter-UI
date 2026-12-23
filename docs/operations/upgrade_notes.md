@@ -5,7 +5,7 @@
 ## 章节导航
 
 - [通用升级与回退规则](#通用升级与回退规则)：所有跨版本升级的共同步骤与停机边界。
-- [未发布与近期升级](#未发布与近期升级)：当前待发布变更及迁移 292 到 346 的详细步骤。
+- [未发布与近期升级](#未发布与近期升级)：当前待发布变更及迁移 292 到 356 的详细步骤。
 - [关键破坏性历史升级](#关键破坏性历史升级)：迁移 282 到 291 中涉及停机或结构大改的专题。
 - [更早历史迁移速查表](#更早历史迁移速查表)：迁移 234 到 281 的快速索引与已取代状态。
 
@@ -18,12 +18,74 @@
 
 ## 未发布与近期升级
 
+<a id="migration_354_355_funding"></a>
+### 迁移 354 至 356 与 API 请求费用保护、创作台结算
+
+1. 暂停新任务和外部请求，保持旧 worker、完成队列和恢复程序运行。核对 `queued`、`running`、`provider_succeeded`、`settlement_pending`、`release_pending`，以及已取消但上游成功且 `actual_cost` 仍为空的任务。确认用量、扣款与退回均已完成，再停机备份。没有启动拦截，也没有旧任务结算分支。
+2. 核对新旧键并存时的取值、单次费用上限与倍率。迁移 354 按下表迁移原值与时间戳，保留已有新值，未配置项沿用默认。管理接口只接受新键，旧字段或混传返回 400 和 `REMOVED_SETTING_FIELD`，校验原因改为 `INVALID_API_COST_GUARD_*`。同步更新脚本和 MCP 调用方并刷新设置页。
+
+| 原配置键 | 新配置键 |
+| --- | --- |
+| `chat_cost_guard_enabled` | `api_cost_guard_enabled` |
+| `chat_cost_guard_max_request_cost` | `api_cost_guard_max_request_cost` |
+| `chat_cost_guard_overdraft_tolerance` | `api_cost_guard_overdraft_tolerance` |
+| `chat_cost_guard_estimate_multiplier` | `api_cost_guard_estimate_multiplier` |
+
+3. 迁移 355 增加任务整单基础预估、高峰因子、执行标记、资金状态、实扣凭证与恢复索引，移除 `plan_group_rate_multiplier_enabled`。历史任务与账单保留原金额，不回填分摊。检查已关闭的开关仍关闭，已开启的站点须验证 Images、Gemini 和 Responses 生图的单次上限和并发预占。
+4. 迁移 356 增加安全重排与付款人预占索引，以及只读查询视图 `billing_reserved_subscription_holds`。无需回填或重算历史金额。API Key 认证快照增加冻结余额，旧缓存自动回源。
+5. 抽查历史账单、跨入口争用、订阅优先实扣与失败释放。关注续期故障、冻结残留、负余额、指纹冲突、待办年龄和 `creative.provider_outcome_unknown`。发现重复扣费或金额不守恒时暂停新任务，保存凭证。排查时避免记录原图、提示词和密钥。
+6. 回退前再次排空。旧版依赖已删除列与旧配置键，按通用回退流程恢复兼容备份，核对备份后的新账单及配置。若保留迁移记录并单独恢复结构，必须一次性按表反向迁移设置，重新升级时再将回退期间的实际值转回新键。缺省项保持缺省。无法完整保留新账单或排空时优先前向修复。
+
+<a id="migration_350_remove_openai_live"></a>
+### 迁移 350：OpenAI Live 协议与子系统下线
+
+1. 按通用流程排空流量、停机并备份 PostgreSQL、Redis 与配置文件。OpenAI Live 网关入口移除并返回 404，分组 `allow_live` 返回 400，`GET /api/v1/admin/groups/live-capability` 移除后落入 `/groups/:id` 返回非法 ID 的 400（Grok 实时语音 `GET /v1/realtime` 保留）。
+2. `350_remove_openai_live_support.sql` 从 `groups` 与 `providers` 剥离 `openai_live` 并写入调度 outbox，清理 MCP 令牌和授权中的 `groups.live_capability.list`，最后删除 `groups.allow_live` 列。历史用量和错误日志的 `request_type=5` 保留为只读展示值。
+3. 配置版本维持 4：v1 升级丢弃 `gateway.live`，v2/v3 升至 v4 丢弃 `gateway.openai.live`，v4 保留 `gateway.openai.live` 时启动阶段在内存忽略并告警（不改写磁盘）；`GATEWAY_LIVE_MAX_SESSION_DURATION_SECONDS` 按已退役变量告警。
+4. 认证快照版本升至 `57`，旧 `live:call:*` 与 `concurrency:live:*` Redis 键自然过期。`tokenrouter-data` v2 导入会自动忽略 OpenAI OAuth 中的旧 `openai_live`。回退须同时恢复升级前数据库与配置备份。
+
+<a id="gateway_execution_cutover"></a>
+### 全协议网关执行层
+
+- 本次重构没有新增 SQL、配置迁移或 Redis 键格式。按通用流程排空旧实例的请求、轮次和完成队列，整体切换。存量视频任务在新进程按原用户、Key、分组和提供商绑定查询。进程内 WS、Live 连接需由客户端重连。
+- 恢复流量前核对协议目录、模型映射、首个业务输出、错误率与换号次数。检查旧任务查询与下载、结算去重、未释放并发和长连接数。异常时保留请求 ID 和诊断快照，暂停新流量并排空。
+- 仅回退该重构时可整体恢复原版本，保留数据库和 Redis 中的既有归属及幂等键。若同一次升级还包含其他迁移，应同时执行相应回退规则。架构取舍和签名恢复差异见[执行边界](../decisions/gateway_execution.md#decision_log)。
+
+<a id="config_version_4"></a>
+### 配置 v4 与分组回退退役（349）
+
+1. 停机并验证 PostgreSQL 与配置备份。迁移 349 删除分组的 `fallback_group_id_on_invalid_request`、对应外键及索引。管理接口和表单同时取消该字段。原先依赖 Antigravity Messages 提示词过长回退的调用方将直接收到请求错误。
+2. [配置升级](../interfaces/configuration.md#config_versioning)自动删除 `gateway.failover.max_provider_switches_gemini`、`gateway.openai.live`、`scheduling.session_affinity.read_legacy_hash` 与 `scheduling.session_affinity.dual_write_legacy_hash`。只读挂载须先离线迁移。
+3. 旧粘性键自然过期，不清空 Redis。Gemini 移除历史摘要匹配，未提供稳定会话身份的多轮请求可能重新选号。认证快照版本升级至 56。
+4. 核对客户端限制和分组不可用回退、换号次数、限流、首输出时间、签名连续性、会话命中率、槽位与结算次数。旧程序仍访问已删除列，回退必须同时恢复数据库和配置备份。
+
+### 分组推理强度
+
+已有的[推理档位映射、上限及超限控制](../domains/routing_and_billing.md#group_reasoning_effort)会覆盖组内所有提供商。升级前检查混合分组的全局规则和模型匹配范围，尤其是设置为拒绝的分组。按分组映射后的模型名核对组合映射、实际用量及费用。Persistent 仍仅适用于 OpenAI 平台，无需数据库迁移。
+
+### Codex 自动发现
+
+- 新旧分组均默认开启[原生模型清单](../interfaces/model_catalog_and_marketplace.md#codex_model_catalog)，无需迁移。支持 HTTPS 自动发现的 Codex 刷新后可能用网关目录替代内置型号，部分型号专属功能可能变化。
+- 升级后抽查普通与复合 Key 的模型选择器、默认推理档位和工具。可在分组「模型」页逐组关闭；手动设置过 `model_catalog_url` 的客户端须删除该行。清单存在客户端缓存，实际权限始终由网关核验。
+
 <a id="config_version_3"></a>
 ### 配置文件版本 3 与大图交付
 
 1. 升级前检查[图片容量配置](../interfaces/configuration.md#image_response_limits)和实例内存。原有 `gateway.upstream_response_max_bytes` 不再约束 Images；要保持较小图片预算，需在 v3 配置中显式设置两个图片上限。已有并发策略不变。
 2. 可写 v2 文件自动备份为 `config.yaml.v2.bak` 后升至 v3，v1 文件按原版本备份并连续迁移。只读挂载使用[离线迁移](../interfaces/configuration.md#config_versioning)。无需修改数据库结构，原有输出键仍可下载。
 3. 用测试上游核对图片大小、实际 HTTP 状态和逻辑错误码。回退前排空生图及交付任务，停机，恢复匹配旧版本的配置备份、部署环境和前端资源。
+
+### 迁移 348 图片计费档位
+
+1. 按通用流程排空流量、停机并验证备份。`348_image_billing_tier_1_5k.sql` 将 `1.5K` 加入用量表的合法档位，保留视频例外，不扫描或重写历史数据。
+2. 升级后核对 [图片档位和实际金额](../domains/routing_and_billing.md#image_billing_dimensions)。历史漏记和缺价未自动修复。按请求 ID、Key 和资金去重记录对账，已扣费的请求不可重复结算。仅回退程序不能撤销约束变更。
+
+### 迁移 347 下线 Admin Key
+
+1. 升级前停止依赖 Admin Key 的外部支付调用及自动化脚本，核对待充值订单并安排人工处理。管理 REST 只接受管理员 JWT，没有替代服务凭据。按通用流程停机、备份并同步升级前后端。
+2. `347_remove_admin_api_key.sql` 删除 `settings` 中的 `admin_api_key`，从 MCP 令牌和 OAuth 授权中移除查询、重置和删除密钥的权限。受影响的待确认请求需重新发起，空权限不会扩权。历史审计保留。
+3. 核验仅凭旧密钥访问现有管理接口返回 401，`GET`、`DELETE /api/v1/admin/settings/admin-api-key` 和 `POST /api/v1/admin/settings/admin-api-key/regenerate` 返回 404。检查管理员登录、普通网关 Key 和其他 MCP 权限。
+4. 仅回退程序无法恢复已删除的密钥与权限。完整回退需恢复升级前数据库备份及匹配版本，旧密钥届时可能重新生效。
 
 ### 迁移 346：管理员使用记录性能趋势
 
@@ -144,7 +206,7 @@
 - 存储与进程内状态：无 PG 迁移，`config.yaml`、`TokenUsage` 与 `usage_logs` 计费口径不变；Redis `reasoning_content:` 旧键随 7 天 TTL 自然过期；进程内 `GeminiToolCalls`（1 小时 TTL）与 WS `ToolMap` 重启后按新请求重建。
 - 回退限制：停新进程切回旧版二进制即可（不损 DB/Redis）。旧版不识 `trc1:` 信封，升级期写入 `trc1:` 的跨协议或混合分组会话回退后按未知裸签名触发一次剥离重试或需客户端新开会话。
 
-客户端与运维可感知的行为差异摘要如下：
+下表列出客户端与运维可感知的差异。完整编号和验收依据见[协议转换差异裁决](../decisions/protocol_conversion_ir_refactor.md#acceptance_differences)。
 
 | 类别 | 行为变化 | 客户端与运维影响 |
 | --- | --- | --- |

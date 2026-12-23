@@ -1,4 +1,9 @@
-import type { Provider, ProviderPlatform, UpdateProviderRequest } from '@/api/admin/providers.types'
+import type {
+  Provider,
+  ProviderPlatform,
+  UpdateProviderRequest,
+  UpstreamUsageAdapter,
+} from '@/api/admin/providers.types'
 import type { ProtocolID } from '@/api/protocols.types'
 import type { TempUnschedRuleForm } from '@/components/provider/TempUnschedRulesEditor.vue'
 import {
@@ -36,13 +41,10 @@ import { normalizeProviderSchedulingThresholdOverride } from './providerFormHydr
 // per-provider scheduling threshold writes null so backend credential merging
 // removes the stored override.
 
-// ProviderEditPatch is the API request populated by the edit dialog's serializers.
-export type ProviderEditPatch = UpdateProviderRequest
-
 // buildProviderBasePatch maps the shared draft to the fields accepted by the
 // provider update endpoint. Platform belongs to the creation request. The edit
 // dialog can add credentials and settings to the returned request before submission.
-export function buildProviderBasePatch(draft: ProviderFormDraft): ProviderEditPatch {
+export function buildProviderBasePatch(draft: ProviderFormDraft): UpdateProviderRequest {
   const { form } = draft
   const factor = form.load_factor
 
@@ -65,13 +67,52 @@ export function buildProviderBasePatch(draft: ProviderFormDraft): ProviderEditPa
   }
 }
 
+// applyUpstreamUsageCredentials writes only the active adapter's wallet inputs.
+// An omitted secret preserves the saved value on edit. The New API user ID is
+// nonsecret, so an empty draft removes it from the replacement credentials.
+export function applyUpstreamUsageCredentials(
+  draft: ProviderFormDraft,
+  adapter: UpstreamUsageAdapter | null,
+  credentials: Record<string, unknown>,
+  hasGeTokenKey = false,
+) {
+  if (adapter === 'getoken' && draft.upstreamUsageEnabled.value) {
+    const key = draft.geTokenBalanceQueryKey.value.trim()
+    if (!key && !hasGeTokenKey) {
+      return 'admin.providers.upstreamUsage.geTokenKeyRequired'
+    }
+    if (key && key === credentials.api_key) {
+      return 'admin.providers.upstreamUsage.geTokenKeyMatchesModel'
+    }
+    if (key) credentials.getoken_balance_query_key = key
+  } else if (adapter === 'new_api') {
+    const token = draft.upstreamUsageWalletAccessToken.value.trim()
+    const userId = draft.upstreamUsageWalletUserId.value.trim()
+    if (token) credentials.new_api_user_access_token = token
+    if (userId) credentials.new_api_user_id = userId
+    else delete credentials.new_api_user_id
+  }
+}
+
+// stripRetiredProtocolFields deletes legacy protocol selector keys from mutable
+// credentials and optional extra payloads after writing upstream_protocols so
+// subsequent reads consult one unified source.
+export function stripRetiredProtocolFields(
+  credentials: Record<string, unknown>,
+  extra?: Record<string, unknown>,
+): void {
+  delete credentials.api_protocol
+  delete credentials.openai_workload_capabilities
+  if (extra) delete extra.openai_text_route_mode
+}
+
 // applyProviderProtocolPatch writes the editable protocol set into a prepared patch.
 // Callers invoke it after loading the native catalog with fallback options for the
 // provider; an undefined draft selects fallback options while an explicit empty
 // array stays empty.
 export function applyProviderProtocolPatch(
   provider: Provider,
-  patch: ProviderEditPatch,
+  patch: UpdateProviderRequest,
   selected: ProtocolID[] | undefined,
   fallback: ProtocolID[],
 ) {
@@ -79,12 +120,8 @@ export function applyProviderProtocolPatch(
     ...(patch.credentials ?? provider.credentials ?? {}),
     upstream_protocols: selected ?? fallback,
   }
-  // Remove retired protocol selectors after writing the unified set so subsequent reads
-  // have one administrator-owned protocol source rather than conflicting fields.
-  delete credentials.api_protocol
-  delete credentials.openai_workload_capabilities
+  stripRetiredProtocolFields(credentials, patch.extra)
   patch.credentials = credentials
-  if (patch.extra) delete patch.extra.openai_text_route_mode
 }
 
 // applyEffortModelMapping writes effort-scoped model overrides and the optional

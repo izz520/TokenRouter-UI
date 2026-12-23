@@ -206,6 +206,18 @@ export default {
         actualCost: 'Actual Cost',
       },
     },
+    marketplaceMetrics: {
+      title: 'Marketplace sample thresholds',
+      description:
+        'Dashed lines mark periods with limited data across all groups. These periods still count toward the average. Set either minimum to 0 to disable that check.',
+      minSamples: 'Minimum samples',
+      minSamplesHint:
+        'TTFT, output speed and duration each use their own valid samples. Cache hit rate uses the request count.',
+      minInputTokens: 'Minimum input tokens',
+      minInputTokensHint:
+        'For cache hit rate only. Input includes uncached tokens, cache writes and cache reads. Falling below either minimum flags the period.',
+      invalidThreshold: 'Marketplace sample thresholds must be whole numbers from 0 to {max}.',
+    },
     marketplaceAvailability: {
       title: 'Marketplace Availability',
       description:
@@ -1477,29 +1489,6 @@ export default {
       metricsInterval: 'Metrics Collection Interval (seconds)',
       metricsIntervalHint: 'How often to collect system/request metrics (60-3600 seconds)',
     },
-    adminApiKey: {
-      title: 'Admin API Key',
-      description: 'Global API key for external system integration with full admin access',
-      notConfigured: 'Admin API key not configured',
-      configured: 'Admin API key is active',
-      currentKey: 'Current Key',
-      regenerate: 'Regenerate',
-      regenerating: 'Regenerating...',
-      delete: 'Delete',
-      deleting: 'Deleting...',
-      create: 'Create Key',
-      creating: 'Creating...',
-      regenerateConfirm: 'Are you sure? The current key will be immediately invalidated.',
-      deleteConfirm:
-        'Are you sure you want to delete the admin API key? External integrations will stop working.',
-      keyGenerated: 'New admin API key generated',
-      keyDeleted: 'Admin API key deleted',
-      copyKey: 'Copy Key',
-      keyCopied: 'Key copied to clipboard',
-      keyWarning: 'This key will only be shown once. Please copy it now.',
-      securityWarning: 'Warning: This key provides full admin access. Keep it secure.',
-      usage: 'Usage: Add to request header - x-api-key: <your-admin-api-key>',
-    },
     overloadCooldown: {
       title: '529 Overload Cooldown',
       description:
@@ -1800,16 +1789,16 @@ export default {
       title: 'Usage Records',
       description: 'Settings for usage and failed-request records visible to end users.',
     },
-    chatCostGuard: {
-      title: 'Chat Cost Guard',
+    apiCostGuard: {
+      title: 'API Cost Guard',
       description:
-        'Estimate chat request cost before forwarding and hold the estimate in Redis while requests run to limit balance overdraft.',
-      enabled: 'Enable Chat Cost Guard',
+        'Estimate conversation and image costs before forwarding. Temporary holds limit concurrent spending. Creative Studio reserves funds independently.',
+      enabled: 'Enable API Cost Guard',
       enabledHint:
-        'When enabled, text and Gemini generation requests check single-request cost caps and reserve an estimated hold while in flight.',
+        'Covers text conversations, Images generation and edits, Gemini generation and each Responses turn. Optional image tools use the conversation estimate.',
       maxRequestCost: 'Max Single-Request Cost',
       maxRequestCostHint:
-        'Reject requests whose estimated cost exceeds this cap. Set to 0 to disable the per-request cap.',
+        'Reject a request if the estimate at the first funding rate or the combined reservation exceeds this limit. Actual charges can be higher. Set to 0 to disable the cap.',
       overdraftTolerance: 'Overdraft Tolerance',
       overdraftToleranceHint:
         'Extra balance headroom allowed for concurrent holds before rejecting new requests. Default is 10.',

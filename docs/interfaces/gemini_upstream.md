@@ -8,6 +8,7 @@
 
 - [提供商与认证](#提供商与认证)：OAuth 变体、官方与第三方 API Key、Vertex 凭据及限流差异。
 - [协议分派](#gemini_protocol_dispatch)：v1beta 原生路由、跨协议转换、thinking 策略与创作台图片限制。
+- [Google Search 与函数混用](#gemini_mixed_tools)：配置各提供商的混合工具支持并排查工具互斥错误。
 - [模型、会话与生图计费](#模型会话与生图计费)：模型链、schema 清理、工具签名缓存与图片计费。
 - [配额、调度与错误处理](#配额调度与错误处理)：Tier、429 冷却、Antigravity 同组调度与错误脱敏。
 - [SSE 生命周期](#gemini_stream_lifecycle)：帧规范化、多候选终态、保活与超时、用量尾帧及流内错误。
@@ -34,7 +35,7 @@ Gemini 正式支持三类提供商（其余通用导入类型无正式转发实�
 - 免重登补填：遇缺 `project_id`、`SERVICE_DISABLED` 或 `VALIDATION_REQUIRED` 时，按 `session_id + state + sha256(code)` 在会话 TTL 内缓存令牌供补填或验证后重试。
 - 致命拒绝：`UNSUPPORTED_CLIENT` 与 `TOS_VIOLATION` 立即销毁会话并返回诊断。
 - 第三方 API Key 配额边界：无 Google 等级、不写 `tier_id`，不参与按洛杉矶日界计算的本地 RPD/RPM 预检与用量窗口；收到 `429` 时走通用冷却，不按 Google 日配额重置解析。
-- 第三方 API Key 重试委派：普通重试、传输故障换号与 `Retry-After` 上限（8 秒）交由外层网关接管，不走 Google 官方账号本地 5 次退避重试与 GCP 项目配置 `400` 换号。
+- 官方和第三方凭据均由外层网关管理普通重试与换号。Vertex 换令牌等准备失败遵循[网关错误响应策略](gateway_error_policy.md#处理位置)，原生和转换入口都不会向客户端写入内部错误。一次交换只允许已确认的签名修复重放。GCP 项目配置错误的换号仅适用官方账号。
 - 非 Google 账户差异：OpenCode 等非 Google 提供商仅复用 Gemini 报文处理，不走 Google 项目换号、`countTokens` 估算兜底与本地重试；健康状态用共享错误策略与 Retry-After，同提供商重试最多等 8 秒（普通重试受外层预算限制，签名修复单独有界执行）。
 - OAuth 刷新：刷新支持重试并兼容历史 client 元数据；token provider 在过期前提前刷新，并通过并发锁避免同一提供商重复刷新。
 
@@ -62,6 +63,16 @@ Gemini 正式支持三类提供商（其余通用导入类型无正式转发实�
 - 协议模块归属：通用报文归 `protocol/gemini`，Google 错误归 `protocol/google`，跨协议转换归 `protocol/convert` 与 `protocol/codec/generatecontent`（按方言区分标准透传、Gemini 与 Antigravity 的 schema、工具配对、签名与预算规则）。
 - 平台模块归属：Code Assist 激活诊断归 `upstream/gemini/codeassist`，HTTP 交换与重试归 `upstream/gemini`，状态映射归 `gateway/httpapi`。
 
+<a id="gemini_mixed_tools"></a>
+### Google Search 与函数混用
+
+Gemini 提供商的「允许 Google Search 与其他工具混用」保存在 `extra.gemini_mixed_tools_enabled`。适用于 API Key、OAuth 和 Vertex 服务账号。省略时默认开启，仅接受布尔值，其他平台不能写入。
+
+- 管理端创建、编辑和全选 Gemini 的批量编辑均可设置。编辑省略该键时保留锁内最新值，重新开启需显式写入 `true`。配置随提供商复制、导出导入及调度快照传递，无需迁移。
+- 关闭时，跨协议转换优先保留函数，单独声明的 Google Search 仍可用。第三方端点提示搜索必须独占时，关闭对应提供商的开关。开启时第三方按设置执行，不根据别名推断模型能力。
+- 官方账号在开关开启时仍按映射后的上游型号判断。Gemini 2.5 及更早的已知系列限制为单独搜索，Gemini 3、4 与未知型号遵循开关。模型识别兼容 `models/` 和 Vertex 资源路径。
+- 每次换号独立解析，签名恢复和计数复用同一约束。该开关不修改 Gemini 原生请求、Antigravity 或 OpenCode。选择器、缓存搜索和损失规则见[搜索工具转换](../architecture/protocol_conversion.md#google_search_adaptation)。
+
 ### Thinking 与采样控制
 
 - 预算与档位互斥：Messages、Chat、Responses 转换先按最终服务与模型解析能力再发 thinking 控制；Gemini 2.5 预算型用 `thinkingBudget`，档位型用 `thinkingLevel`，两者互斥。
@@ -75,6 +86,8 @@ Gemini 正式支持三类提供商（其余通用导入类型无正式转发实�
 - 本地按 base64 编码后的 JSON 总大小估算，上限 20 MiB，超出在提交前返回输入过大错误。
 
 ## 模型、会话与生图计费
+
+- 原生 Gemini 与 Antigravity 按入口识别的[生图意图](protocol_capabilities.md#group_protocol_routes)复核目标型号，计数动作跳过生图资格判定。计费尺寸读取兼容 `imageSize` 和 `image_size`，不展开对话中的图片数据。
 
 - 模型链与目录：可请求模型由分组与实际可调度提供商能力决定（不含默认常量或无提供商支持的目标）。模型名依次经 Key 重定向、分组映射与提供商映射，Vertex 或 AI Studio 上游标识可与计费模型不同。
 - 通用目录与白名单：通用候选来自[统一模型目录](model_catalog_and_marketplace.md#model_catalog_resolution)；白名单为空允许任意型号（格式、认证与协议仍各自检查），默认测试型号用于探测。
@@ -127,7 +140,7 @@ Gemini REST、OAuth、Vertex 与 Antigravity 的原生 Gemini 输出，以及 Me
 - 结果上报：单次执行分别返回已观测 usage（含明确零值）、语义输出、旧版 TTFT、内联图片张数与失败分类；`countTokens` 本地估算单独携带，不计入实际 usage 与资金记录；图片回退判断与结算条件由调用方处理。
 - 授权编排：`code_assist` 与 `ai_studio` 两类 OAuth 编排、project/tier 发现、同会话免重登令牌缓存、token 回填与刷新资格归 `provider`；协议交换、长任务轮询与 Resource Manager 查询归 `upstream/gemini/codeassist`。
 - 动态配置与排空：动态 OAuth 配置在调用时读取，缓存键与刷新 CAS 兼容；关停超时且有限重试未结束时不报告已排空。
-- 创作台复用：创作台图片调用使用原生实现（`protocol/gemini` 保留显式图片报文结构），任务状态机、清理与资金由 `creative` 用例负责。Gemini 不依赖 Vertex 包，原生执行通过传入 URL 与认证参数复用同一协议输出。
+- 创作台复用：创作台与 Images 转 Gemini 调用共用[图片 IR](../architecture/protocol_conversion.md#image_conversion)、GenerateContent 编码与原生请求认证，任务状态机、清理与资金由 `creative` 用例负责。Gemini 不依赖 Vertex 包，原生执行通过传入 URL 与认证参数复用同一协议输出。
 
 <a id="vertex_service_account_execution"></a>
 ## Vertex 服务账号执行

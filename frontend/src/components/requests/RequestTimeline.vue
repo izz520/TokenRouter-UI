@@ -88,6 +88,7 @@ const hasMeta = computed(
   () =>
     payload.value.length ||
     view.value.compressed != null ||
+    view.value.upstreamCompressionLabel != null ||
     view.value.attempts != null ||
     view.value.reused ||
     view.value.writeError,
@@ -313,6 +314,12 @@ function share(percent: number, precision = 1) {
       <span v-if="view.compressed != null">{{
         t(view.compressed ? 'requests.timing.compressedYes' : 'requests.timing.compressedNo')
       }}</span>
+      <span v-if="view.upstreamCompressionLabel">
+        {{ t(view.upstreamCompressionLabel) }}
+        <template v-if="view.zstdLevel != null">
+          {{ t('requests.timing.zstdLevel', { level: view.zstdLevel }) }}
+        </template>
+      </span>
       <span v-if="view.attempts != null">{{ t('requests.timing.attempts', view.attempts) }}</span>
       <span
         v-if="view.reused"

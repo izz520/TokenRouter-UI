@@ -469,6 +469,41 @@ describe('EditProviderModal', () => {
     wrapper.unmount()
   })
 
+  // A blank GeToken draft preserves a redacted key. Replacements are scoped to
+  // the selected adapter and must not appear in Extra or the next edit session.
+  it('preserves and replaces a GeToken balance key without exposing it', async () => {
+    const provider = buildProvider()
+    delete provider.credentials.api_key
+    provider.credentials_status = { has_api_key: true, has_getoken_balance_query_key: true }
+    provider.extra = { upstream_usage_query: { enabled: true, adapter: 'getoken' } }
+    updateProviderMock.mockResolvedValue(provider)
+    const wrapper = mountModal(provider)
+    await flushPromises()
+    await wrapper.get('[data-settings-tab-button="quota"]').trigger('click')
+    const field = '[data-testid="upstream-usage-getoken-key"]'
+    const key = wrapper.get(field)
+    expect((key.element as HTMLInputElement).value).toBe('')
+    expect(key.attributes('placeholder')).toBe('admin.providers.upstreamUsage.geTokenKeySaved')
+    await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
+    await flushPromises()
+    const unchanged = updateProviderMock.mock.calls[0][1]
+    expect(unchanged.credentials).not.toHaveProperty('getoken_balance_query_key')
+    expect(unchanged.extra.upstream_usage_query).toEqual(provider.extra.upstream_usage_query)
+    await key.setValue(' replacement-key ')
+    await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
+    await flushPromises()
+    const patch = updateProviderMock.mock.calls[1][1]
+    expect(patch.credentials.getoken_balance_query_key).toBe('replacement-key')
+    expect(patch.credentials).not.toHaveProperty('api_key')
+    expect(JSON.stringify(patch.extra)).not.toContain('replacement-key')
+    await wrapper.setProps({ show: false })
+    await wrapper.setProps({ provider: { ...provider, id: 2 }, show: true })
+    await flushPromises()
+    await wrapper.get('[data-settings-tab-button="quota"]').trigger('click')
+    expect((wrapper.get(field).element as HTMLInputElement).value).toBe('')
+    wrapper.unmount()
+  })
+
   // Derouter usage queries have their own management endpoint. Saving the mounted Anthropic
   // editor retains forwarding credentials separately and sends query settings under the
   // usage configuration.
@@ -1388,6 +1423,32 @@ describe('EditProviderModal', () => {
     ).toBe('switch')
   })
 
+  // The threshold and encoder preset survive a switch-only edit.
+  it('retains zstd settings when disabling upstream compression', async () => {
+    const provider = buildProvider()
+    provider.extra = {
+      openai_responses_zstd_enabled: true,
+      openai_responses_zstd_min_bytes: 512000,
+      openai_responses_zstd_level: 6,
+    }
+    updateProviderMock.mockReset().mockResolvedValue(provider)
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    const wrapper = mountModal(provider)
+    const toggle = wrapper.get('[data-testid="responses-zstd-enabled"]')
+    expect(toggle.attributes('aria-checked')).toBe('true')
+    expect(
+      wrapper.get<HTMLInputElement>('[data-testid="responses-zstd-min-bytes"]').element.value,
+    ).toBe('512000')
+    await toggle.trigger('click')
+    await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).toMatchObject({
+      openai_responses_zstd_enabled: false,
+      openai_responses_zstd_min_bytes: 512000,
+      openai_responses_zstd_level: 6,
+    })
+  })
+
   // An OpenAI API-key provider enables image URL backfill in saved extras. Disabling its
   // switch removes only that setting and retains unrelated extra fields.
   it('hydrates and disables image URL backfill independently', async () => {
@@ -1975,6 +2036,30 @@ describe('EditProviderModal', () => {
 
     expect(updateProviderMock).toHaveBeenCalledTimes(1)
     expect(updateProviderMock.mock.calls[0]?.[1]?.credentials).not.toHaveProperty('api_key')
+  })
+
+  // Existing accounts default to enabled. Explicit false must survive reopening
+  // and an administrator must be able to re-enable it without losing other settings.
+  it.each([undefined, false])('updates Gemini mixed tools from %s', async (saved) => {
+    const provider = {
+      ...buildProvider(),
+      platform: 'gemini' as const,
+      credentials: { api_key: 'AIza-test', base_url: 'https://generativelanguage.googleapis.com' },
+      extra: { upstream_request_id_header: 'x-trace-id', gemini_mixed_tools_enabled: saved },
+    }
+    updateProviderMock.mockResolvedValue(provider)
+    const wrapper = mountModal(provider)
+    await flushPromises()
+    const toggle = wrapper.get('[data-testid="edit-provider-gemini-mixed-tools-toggle"]')
+    expect(isSwitchOn(toggle)).toBe(saved !== false)
+    await setSwitch(toggle, saved === false)
+    await wrapper.get('form#edit-provider-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateProviderMock.mock.calls[0]?.[1]?.extra).toMatchObject({
+      gemini_mixed_tools_enabled: saved === false,
+      upstream_request_id_header: 'x-trace-id',
+    })
+    wrapper.unmount()
   })
 
   // A Gemini API-key account switches from the official endpoint to a third-party relay.

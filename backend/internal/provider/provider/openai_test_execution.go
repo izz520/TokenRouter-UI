@@ -15,6 +15,9 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/infra/httpclient"
 	"github.com/TokenFlux/TokenRouter/internal/infra/httpclient/tlsfingerprint"
 	"github.com/TokenFlux/TokenRouter/internal/pkg/logredact"
+	"github.com/TokenFlux/TokenRouter/internal/protocol"
+	"github.com/TokenFlux/TokenRouter/internal/protocol/ir"
+	protocolopenai "github.com/TokenFlux/TokenRouter/internal/protocol/openai"
 	providercore "github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 	"github.com/TokenFlux/TokenRouter/internal/upstream"
@@ -123,9 +126,9 @@ func (s *OpenAIProviderTest) Execute(c *TestRun, value *providercore.Record, mod
 	// Explicit type selection determines whether the image endpoint is tested.
 	// Automatic selection reads the group's declared output for each endpoint.
 	// Text protocol selection also determines which protocol-specific profile rules match.
-	textProtocol := providercore.TextProtocolResponses
-	if value.Type == providercore.ProviderTypeAPIKey {
-		textProtocol = providercore.ResolveUpstreamTextProtocol(value.Extra, providercore.TextProtocolResponses)
+	textProtocol := protocolopenai.TextProtocolResponses
+	if value.Type == capability.ProviderTypeAPIKey {
+		textProtocol = providercore.ResolveUpstreamTextProtocol(value.Extra, protocolopenai.TextProtocolResponses)
 		if requested := c.RequestedProtocol; requested != "" && value.IsOpenAI() {
 			textProtocol = requested
 		}
@@ -177,7 +180,7 @@ func (s *OpenAIProviderTest) Execute(c *TestRun, value *providercore.Record, mod
 		if err != nil {
 			return (TestStreamOutput{}).Error(c, fmt.Sprintf("Invalid base URL: %s", err.Error()))
 		}
-		if textProtocol == providercore.TextProtocolChatCompletions {
+		if textProtocol == protocolopenai.TextProtocolChatCompletions {
 			return s.executeChat(c, value, testModelID, prompt, normalizedBaseURL, authToken)
 		}
 		apiURL = httpclient.BuildOpenAIEndpointURL(normalizedBaseURL, "/v1/responses")
@@ -815,7 +818,7 @@ func (s *OpenAIProviderTest) ExecuteImageAPIKey(c *TestRun, ctx context.Context,
 	// collections. Their fixed shape allows direct encoding before the request
 	// body is constructed.
 	payloadBytes, _ := json.Marshal(payload)
-	mode, err := value.ImageStreamMode(capability.ProtocolImagesGenerations)
+	mode, err := value.ImageStreamMode(protocol.ProtocolImagesGenerations)
 	if err != nil {
 		return (TestStreamOutput{}).Error(c, err.Error())
 	}
@@ -950,13 +953,11 @@ func (s *OpenAIProviderTest) ExecuteImageOAuth(c *TestRun, ctx context.Context, 
 		Text: fmt.Sprintf("Calling Codex /responses image tool (main model: %s, image model: %s)...\n", mainModel, modelID),
 	})
 
-	parsed := &upstream.ImageRequest{
-		Endpoint: upstream.OpenAIImagesGenerationsEndpoint,
+	parsed := &ir.Request{
 		Model:    strings.TrimSpace(modelID),
-		Prompt:   prompt,
+		Image:    &ir.ImageOptions{Operation: "generate", N: 1},
+		Messages: []ir.Message{{Role: ir.RoleUser, Parts: []ir.Part{{Kind: ir.PartText, Text: prompt}}}},
 	}
-	upstream.ApplyOpenAIImagesDefaults(parsed)
-
 	responsesBody, err := openai.BuildOpenAIImagesResponsesRequest(parsed, parsed.Model, mainModel)
 	if err != nil {
 		return (TestStreamOutput{}).Error(c, fmt.Sprintf("Failed to build image request: %s", err.Error()))

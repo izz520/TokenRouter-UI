@@ -15,16 +15,24 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/TokenFlux/TokenRouter/internal/apikey"
+	keyhttp "github.com/TokenFlux/TokenRouter/internal/apikey/httpapi"
+	"github.com/TokenFlux/TokenRouter/internal/billing"
+	"github.com/TokenFlux/TokenRouter/internal/billing/pricing"
+	"github.com/TokenFlux/TokenRouter/internal/billing/testkit"
 	"github.com/TokenFlux/TokenRouter/internal/egress"
-	"github.com/TokenFlux/TokenRouter/internal/gateway/forward"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/admission"
+	gatewayexecution "github.com/TokenFlux/TokenRouter/internal/gateway/execution"
+	gatewaygeneration "github.com/TokenFlux/TokenRouter/internal/gateway/generation"
 	gatewayhttp "github.com/TokenFlux/TokenRouter/internal/gateway/httpapi"
-	"github.com/TokenFlux/TokenRouter/internal/gateway/httpapi/openaiattempt"
-	"github.com/TokenFlux/TokenRouter/internal/gateway/media"
+	"github.com/TokenFlux/TokenRouter/internal/gateway/httpapi/attemptsupport"
 	gatewayadapter "github.com/TokenFlux/TokenRouter/internal/gateway/provider"
+	gatewayvideo "github.com/TokenFlux/TokenRouter/internal/gateway/video"
+	"github.com/TokenFlux/TokenRouter/internal/identity/httpapi/authctx"
 	"github.com/TokenFlux/TokenRouter/internal/infra/telemetry"
 	"github.com/TokenFlux/TokenRouter/internal/provider"
 	"github.com/TokenFlux/TokenRouter/internal/routing/capability"
 	"github.com/TokenFlux/TokenRouter/internal/scheduler"
+	"github.com/TokenFlux/TokenRouter/internal/upstream"
 	"github.com/TokenFlux/TokenRouter/internal/upstream/grok"
 )
 
@@ -66,7 +74,7 @@ func TestEndImagesAfterHeartbeatRecordsFailure(t *testing.T) {
 						cancel()
 					}
 					adapter := &generationRequestAdapter{c: c, h: &Runtime{}, apiKey: &apikey.APIKey{}, requestModel: "gpt-image-2", streamStarted: &started, reqLog: zap.NewNop()}
-					adapter.EndGeneration(media.GenerationFailure{Stage: "empty_selection"})
+					adapter.EndGeneration(gatewaygeneration.GenerationFailure{Stage: "empty_selection"})
 					require.Equal(t, http.StatusOK, rec.Code)
 					require.Equal(t, 1, strings.Count(rec.Body.String(), "event: error\n"))
 					if canceled {
@@ -88,7 +96,7 @@ func TestEndImagesAfterHeartbeatRecordsFailure(t *testing.T) {
 func TestImagesRetryKeepsMixedCandidatePool(t *testing.T) {
 	groupID := int64(12)
 	calls := 0
-	runtime := &Runtime{bindings: Bindings{Platform: PlatformPorts{SelectImages: func(_ context.Context, group *int64, _ string, model string, excluded map[int64]struct{}, _ provider.OpenAIImagesCapability) (*gatewayadapter.SelectionResult, scheduler.PlatformDecision, error) {
+	runtime := &Runtime{bindings: Bindings{Platform: PlatformPorts{SelectImages: func(_ context.Context, group *int64, _ string, model string, excluded map[int64]struct{}) (*gatewayadapter.SelectionResult, scheduler.PlatformDecision, error) {
 		calls++
 		require.Equal(t, groupID, *group)
 		require.Equal(t, "public-image", model)
@@ -102,7 +110,9 @@ func TestImagesRetryKeepsMixedCandidatePool(t *testing.T) {
 		}
 		return &gatewayadapter.SelectionResult{Provider: gatewayadapter.NewExecutionProvider(&provider.Record{ID: int64(calls), Platform: platform}), Acquired: true}, scheduler.PlatformDecision{}, nil
 	}}}}
-	adapter := &generationRequestAdapter{h: runtime, apiKey: &apikey.APIKey{GroupID: &groupID}, requestModel: "public-image", parsed: &media.ImageRequest{RequiredCapability: media.ImageCapabilityBasic}}
+	parsed, err := upstream.ParseImageRequest("/v1/images/generations", "application/json", []byte(`{"model":"public-image","prompt":"draw"}`))
+	require.NoError(t, err)
+	adapter := &generationRequestAdapter{h: runtime, apiKey: &apikey.APIKey{GroupID: &groupID}, requestModel: "public-image", parsed: parsed}
 	_, ok, err := adapter.SelectGeneration(context.Background(), nil)
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -127,10 +137,31 @@ func TestCompleteGrokRecordsVideoTerminalState(t *testing.T) {
 					child = record
 				}
 			})
-			tasks := media.NewVideoTasks(nil, nil, media.VideoOptions{})
-			runtime := New(Bindings{Dependencies: gatewayhttp.OpenAIDependencies{Gateway: true}, VideoTasks: func() *media.VideoTasks { return tasks }})
-			adapter := &generationRequestAdapter{h: runtime, apiKey: &apikey.APIKey{ID: 1}, selection: &gatewayadapter.SelectionResult{Provider: &gatewayadapter.ExecutionProvider{}}, endpoint: grok.GrokMediaEndpointVideoStatus, requestID: "video-1"}
-			adapter.completeGrok(ctx, &forward.OpenAIResult{VideoState: state})
+			tasks := gatewayvideo.NewVideoTasks(nil, nil, gatewayvideo.VideoOptions{})
+			released := 0
+			target := gatewayadapter.NewExecutionProvider(&provider.Record{ID: 7, Platform: capability.PlatformGrok})
+			runtime := New(Bindings{
+				Common: attemptsupport.Bindings{Support: &attemptsupport.Support{}, Selection: attemptsupport.SelectionPorts{
+					BoundVideo: func(_ context.Context, _ *int64, id int64) (*gatewayadapter.SelectionResult, error) {
+						require.EqualValues(t, 7, id)
+						return &gatewayadapter.SelectionResult{Provider: target, Acquired: true, ReleaseFunc: func() { released++ }}, nil
+					},
+					ReportOpenAIProviderScheduleResult: func(*gatewayadapter.ExecutionProvider, string, bool, *int, ...error) bool { return true },
+				}},
+				Platform: PlatformPorts{GrokMedia: func(_ context.Context, _ *gin.Context, got *gatewayadapter.ExecutionProvider, endpoint grok.GrokMediaEndpoint, id string, _ *upstream.ImageRequest, _ []byte, _ string) (*gatewayexecution.Observation, error) {
+					require.Same(t, target, got)
+					require.Equal(t, grok.GrokMediaEndpointVideoStatus, endpoint)
+					require.Equal(t, "video-1", id)
+					return &gatewayexecution.Observation{VideoResult: gatewayexecution.VideoResult{VideoState: state}}, nil
+				}},
+				VideoTasks: func() *gatewayvideo.VideoTasks { return tasks },
+			})
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/videos/video-1", nil)
+			c.Set(string(keyhttp.ContextKeyAPIKey), &apikey.APIKey{ID: 1})
+			c.Set(authctx.ContextKeyUser, authctx.AuthSubject{UserID: 11})
+			(mediaHTTPAdapter{runtime}).AccessVideo(c, grok.GrokMediaEndpointVideoStatus, "video-1", 7, zap.NewNop(), new(bool))
+			require.Equal(t, 1, released)
 			require.Equal(t, state, child.State)
 			require.Equal(t, "poll", child.ParentRequestID)
 			require.Contains(t, child.Aliases, telemetry.RequestAlias{Kind: "billing", Value: "grok-video:video-1"})
@@ -164,7 +195,7 @@ func TestGenerationCompletionKeepsDispatchThroughForwarding(t *testing.T) {
 			exchange := telemetry.BeginRequestAttempt(root, 0)
 			ref := telemetry.RequestAttemptFromContext(exchange)
 			telemetry.ObserveRequestHeaders(exchange, ref, headers, 200)
-			source := &forward.OpenAIResult{RequestAttempt: ref, Model: "model", ResponseID: "resp_generation", UpstreamHeaders: headers}
+			source := &gatewayexecution.Observation{RequestAttempt: ref, ModelIdentity: gatewayexecution.ModelIdentity{Model: "model"}, ResponseID: "resp_generation", UpstreamHeaders: headers}
 			platform := capability.PlatformOpenAI
 			if video {
 				source.VideoCount = 1
@@ -173,8 +204,8 @@ func TestGenerationCompletionKeepsDispatchThroughForwarding(t *testing.T) {
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())
 			c.Request = httptest.NewRequestWithContext(root, http.MethodPost, "/v1/images/generations", strings.NewReader("{}"))
 			runtime := New(Bindings{
-				Common: openaiattempt.Bindings{
-					Forward: openaiattempt.ForwardPorts{
+				Common: attemptsupport.Bindings{
+					Forward: attemptsupport.ForwardPorts{
 						MatchOpenAITLSFingerprintRouterForRequest: func(*gin.Context, *gatewayadapter.ExecutionProvider) egress.TLSFingerprintRouterMatchResult {
 							return egress.TLSFingerprintRouterMatchResult{}
 						},
@@ -184,10 +215,10 @@ func TestGenerationCompletionKeepsDispatchThroughForwarding(t *testing.T) {
 					},
 				},
 				Platform: PlatformPorts{
-					Images: func(context.Context, *gin.Context, *gatewayadapter.ExecutionProvider, []byte, *media.ImageRequest, string, ...egress.TLSFingerprintRouterMatchResult) (*forward.OpenAIResult, error) {
+					Images: func(context.Context, *gin.Context, *gatewayadapter.ExecutionProvider, []byte, *upstream.ImageRequest, ...egress.TLSFingerprintRouterMatchResult) (*gatewayexecution.Observation, error) {
 						return source, nil
 					},
-					GrokMedia: func(context.Context, *gin.Context, *gatewayadapter.ExecutionProvider, grok.GrokMediaEndpoint, string, []byte, string) (*forward.OpenAIResult, error) {
+					GrokMedia: func(context.Context, *gin.Context, *gatewayadapter.ExecutionProvider, grok.GrokMediaEndpoint, string, *upstream.ImageRequest, []byte, string) (*gatewayexecution.Observation, error) {
 						return source, nil
 					},
 				},
@@ -198,7 +229,7 @@ func TestGenerationCompletionKeepsDispatchThroughForwarding(t *testing.T) {
 				grok:      video,
 				selection: &gatewayadapter.SelectionResult{Provider: gatewayadapter.NewExecutionProvider(&provider.Record{ID: 7, Platform: platform})},
 			}
-			outcome := adapter.ForwardGeneration(root, media.GenerationSelection{}, []byte("{}"))
+			outcome := adapter.ForwardGeneration(root, gatewaygeneration.GenerationSelection{}, []byte("{}"))
 			require.NoError(t, outcome.Err)
 			require.Equal(t, ref, outcome.Result.RequestAttempt)
 			// Start replacement work before capture to distinguish dispatch ownership
@@ -230,12 +261,12 @@ func TestGenerationCompletionKeepsDispatchThroughForwarding(t *testing.T) {
 // via context.Canceled or a canceled context must skip scheduler feedback,
 // while a live-client upstream timeout still records negative feedback.
 func TestGenerationRequestAdapter_ReportGenerationSkipsClientCancel(t *testing.T) {
-	for _, platform := range []string{provider.PlatformGrok, provider.PlatformOpenAI} {
+	for _, platform := range []string{capability.PlatformGrok, capability.PlatformOpenAI} {
 		t.Run(platform, func(t *testing.T) {
 			reports := 0
 			runtime := New(Bindings{
-				Common: openaiattempt.Bindings{
-					Selection: openaiattempt.SelectionPorts{
+				Common: attemptsupport.Bindings{
+					Selection: attemptsupport.SelectionPorts{
 						ReportOpenAIProviderScheduleResult: func(*gatewayadapter.ExecutionProvider, string, bool, *int, ...error) bool {
 							reports++
 							return true
@@ -255,16 +286,43 @@ func TestGenerationRequestAdapter_ReportGenerationSkipsClientCancel(t *testing.T
 				},
 			}
 
-			adapter.ReportGeneration(context.Background(), media.GenerationSelection{}, nil, false, context.Canceled)
+			adapter.ReportGeneration(context.Background(), gatewaygeneration.GenerationSelection{}, nil, false, context.Canceled)
 			require.Zero(t, reports)
 
 			canceledCtx, cancel := context.WithCancel(context.Background())
 			cancel()
-			adapter.ReportGeneration(canceledCtx, media.GenerationSelection{}, nil, false, context.DeadlineExceeded)
+			adapter.ReportGeneration(canceledCtx, gatewaygeneration.GenerationSelection{}, nil, false, context.DeadlineExceeded)
 			require.Zero(t, reports)
 
-			adapter.ReportGeneration(context.Background(), media.GenerationSelection{}, nil, false, context.DeadlineExceeded)
+			adapter.ReportGeneration(context.Background(), gatewaygeneration.GenerationSelection{}, nil, false, context.DeadlineExceeded)
 			require.Equal(t, 1, reports)
 		})
 	}
+}
+
+// TestImageAdmissionReleasesSlotOnCap runs the media adapter with the selected
+// provider slot already held. A denial must stop forwarding and clean it once.
+func TestImageAdmissionReleasesSlotOnCap(t *testing.T) {
+	ctx := t.Context()
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	const endpoint = "/v1/images/generations"
+	const body = `{"model":"gpt-image-2.6-flare","prompt":"A red mug","n":2,"size":"1024x1024","quality":"medium"}`
+	c.Request = httptest.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(body))
+	parsed, err := upstream.ParseImageRequest(endpoint, "application/json", []byte(body))
+	require.NoError(t, err)
+	prices := testkit.ResolverWithCards(t, testkit.ResolverCalculator(), []pricing.ModelPricingEntry{{Models: []string{parsed.Model}, BillingMode: pricing.BillingModeImage, PerRequestPrice: new(0.75)}})
+	settings := billing.NewCostGuardSettingsRuntime(nil, nil)
+	settings.Publish(billing.APICostGuardSettings{Enabled: true, MaxRequestCost: 1, EstimateMultiplier: 1})
+	rt := &Runtime{bindings: Bindings{Common: attemptsupport.Bindings{Support: &attemptsupport.Support{}}, Prices: prices, CostGuard: admission.NewAPICostGuard(nil, settings)}}
+	releases := 0
+	selection := &gatewayadapter.SelectionResult{Provider: gatewayadapter.NewExecutionProvider(&provider.Record{ID: 1, Platform: "openai", Type: "apikey"}), Acquired: true, ReleaseFunc: func() { releases++ }}
+	adapter := generationRequestAdapter{c: c, h: rt, apiKey: &apikey.APIKey{GroupID: testkit.GroupID()}, streamStarted: new(bool), reqLog: zap.NewNop(), parsed: parsed, selection: selection, requestModel: parsed.Model}
+	release, ok := adapter.AcquireGeneration(ctx, gatewaygeneration.GenerationSelection{})
+	require.False(t, ok)
+	require.Nil(t, release)
+	require.Equal(t, 1, releases)
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	require.Contains(t, rec.Body.String(), "request_cost_limit_exceeded")
+	require.Contains(t, rec.Body.String(), "1.50")
 }

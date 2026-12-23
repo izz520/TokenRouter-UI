@@ -11,7 +11,7 @@
 - [认证与安全机制](#认证与安全机制)：各类凭据的授权范围与外部支付管理集成。
 - [关键业务接口约定](#关键业务接口约定)：
   - [身份登录与 One Tap](#身份登录与-one-tap)、[API Key 结算策略](#api-key-结算策略)、[API Key 凭据轮换](#api_key_rotation)。
-  - [分组协议、价格与路由策略](#分组协议价格与路由策略)、[提供商管理、测试与调度诊断](#提供商管理测试与调度诊断)、[创作台接口与管理设置](#创作台接口与管理设置)。
+  - [Codex 模型发现](#codex_model_discovery)、[分组协议、价格与路由策略](#分组协议价格与路由策略)、[提供商管理、测试与调度诊断](#提供商管理测试与调度诊断)、[创作台接口与管理设置](#创作台接口与管理设置)。
   - [支付管理恢复](#payment_admin_recovery)、[用户专属充值倍率与下单校验](#personal_recharge_multiplier_api)、[订阅自助撤销](#subscription_self_revoke_api)、[使用记录后台导出与统计筛选](#usage_export_tasks_api)。
   - [公告接口](#announcement_api)、[社交分享封面](#social_share_image)、[站点页面](#site_pages)、[备份与系统维护](#备份与系统维护)、[SystemOne 与 MCP OAuth 入口](#systemone-与-mcp-oauth-入口)。
 - [面板命令幂等](#write_idempotency)：幂等键构成、重放、冲突和存储故障策略。
@@ -55,7 +55,7 @@ RequestLogger
 | `/api/v1/marketplace/models/available`、`/api/v1/marketplace/available/groups/:group_id/models/metrics` | 用户 JWT | `routing`：当前用户可用的公开分组（排除 `DisabledPublicGroups`）与获授权的专属分组目录及按需运行指标，返回私有、不缓存响应 |
 | `/api/v1/admin/plugins*`、`/api/v1/admin/plugin-catalog*`、`/api/v1/admin/plugin-indexes*` | 管理员（执行代码与来源变更另需 step-up） | `plugin`：安装、更新回滚、市场与索引来源，见[安装管理](plugin_contracts.md#administration) |
 | `/api/v1/plugins/*` | UI 描述需用户 JWT；静态资源公开；API 按 manifest 决定 | `plugin`：插件页面描述、版本化静态资源和非流式 HTTP 代理，见[插件契约](plugin_contracts.md#http_contributions) |
-| `/api/v1/admin/*` | 管理员 JWT 或受限管理密钥（部分操作另需 step-up） | 各领域管理入口：用户、分组、提供商、价格配置、设置、运维、备份、支付和安全管理 |
+| `/api/v1/admin/*` | 管理员 JWT（部分操作另需 step-up） | 各领域管理入口：用户、分组、提供商、价格配置、设置、运维、备份、支付和安全管理 |
 | `/mcp` | 专用 MCP Bearer 令牌或 OAuth access token | MCP 管理入口：四个通用管理工具，按操作授权，MCP JSON-RPC 协议，见 [MCP 管理接口](mcp_management.md) |
 | `/api/v1/admin/mcp/oauth/*` | 管理员 JWT | MCP OAuth 浏览器授权与应用管理，见 [MCP OAuth 应用授权](mcp_management.md#oauth_authorization) |
 | `/api/v1/payment/*` | 用户 JWT | `payment`：配置和套餐查询、下单、查单、取消、invoice 和申请退款 |
@@ -64,7 +64,7 @@ RequestLogger
 | `/v1/*` 及兼容裸路径别名 | TokenRouter API Key | `gateway`：Anthropic、OpenAI 兼容的消息、Responses、Chat、图片、视频、模型、用量、批任务及 `/v1/systemone` |
 | `/v1beta/*` | TokenRouter API Key | `gateway`：Gemini 原生模型 URL、生成、流式生成和 token 统计 |
 | `/antigravity/*` | TokenRouter API Key（强制平台） | `gateway`：Antigravity 专用 Claude 和 Gemini 入口及管理自省接口 |
-| `/backend-api/codex/*` | TokenRouter API Key | `gateway`：Codex Responses、Realtime 和 sideband 兼容入口 |
+| `/backend-api/codex/*` | TokenRouter API Key | `gateway`：Codex Responses 与 Alpha Search 兼容入口 |
 | `/api/v1/pages/*` 等页面路由 | 按页面类型使用用户或管理员 JWT（公开图片除外） | `site`：服务端生成或读取的站点页面、pricing、账单和管理页面数据 |
 
 ### 模块边界与通用约定
@@ -78,7 +78,7 @@ RequestLogger
 | 订阅、兑换与套餐 | `billing` | `GET /api/v1/redeem/history` 按 `page`/`page_size` 分页、按使用时间倒序；管理员调账和插件余额调整返回可见 `notes`（插件记录含插件 ID 和原因），其余兑换码隐藏内部备注。管理员套餐保留 Ent 字段省略和 `edges` 格式，公开套餐使用单独整理结构。 |
 | 身份、团队与 Key | `identity`、`team`、`apikey` | 用户资料、会话、七类身份、强认证归 `identity`，团队归 `team`，Key 归 `apikey`；微信支付 OAuth 单独归 `payment`。安全主体以 `Principal` 表示，Key 付款与成员上下文以 `AccessSnapshot` 表示。 |
 | 支付与推广 | `payment`、`promotion` | 支付路由归 `payment`，推广和 Promo 归 `promotion`。Webhook 均基于原始 body、query 和 Header 验签。 |
-| 用量、审计与运维 | `usage`、`audit`、`ops` | `/v1/usage` 和 Antigravity 用量自省区分 `quota_limited` 与 `unrestricted`、日期范围、余额和指定订阅，统计尽力而为。审计维持已清空 TOTP 和管理员 API Key 拒绝规则。留痕规则见[清理与留存](../operations/observability_and_data_lifecycle.md#data_cleanup)。 |
+| 用量、审计与运维 | `usage`、`audit`、`ops` | `/v1/usage` 和 Antigravity 用量自省区分 `quota_limited` 与 `unrestricted`、日期范围、余额和指定订阅，统计尽力而为。清空审计须逐次验证 TOTP。留痕规则见[清理与留存](../operations/observability_and_data_lifecycle.md#data_cleanup)。 |
 | 通知、搜索、风控与站点 | `notification`、`search`、`moderation`、`site`、`web` | 通知模板、SMTP 测试、公开退订归 `notification`；搜索配置、测试、额度重置归 `search`；风控配置、日志、媒体、Cyber 和解封归 `moderation`；公开设置、公告和站点页面归 `site`；静态 SPA 与 `data/public` 归 `web`。 |
 | 网关与创作任务 | `gateway`、`gateway/errorpolicy`、`creative` | 路由前缀只标识客户端协议，通用入口先按分组选出满足模型、协议和策略的提供商再调用平台执行器，模型族和分组展示品牌不影响供应商选择（`/antigravity/*` 额外强制平台）。普通 Key 协议门禁不提前读 body，复合 Key 按既定时机读模型并放回报文。WS 每轮单独记录首个错误及提供商、模型、规则匹配快照，采集与持久化归 `ops`。创作任务接口在应用关闭时等待在途 HTTP 调用结束。 |
 
@@ -94,8 +94,7 @@ RequestLogger
 | 凭据 | 传递位置 | 授权范围 |
 | --- | --- | --- |
 | JWT access token | 面板 `Authorization: Bearer`，少数 WebSocket 用子协议 | 校验用户状态、token version 及可选会话绑定；管理员路由另校验角色 |
-| Refresh token | `/api/v1/auth/refresh` 及 logout 约定 payload 或 cookie | 仅用于令牌轮换和撤销，不可直接访问业务资源 |
-| 管理 API Key | 管理接口 `x-api-key` | 代表首个实际管理员；开启敏感操作 step-up 后，无法执行需要近期 TOTP 的操作 |
+| Refresh token | `/api/v1/auth/refresh` 及 logout 的 JSON 请求体（不读 cookie） | 仅用于令牌轮换和撤销，不可直接访问业务资源 |
 | TokenRouter API Key | 网关 `Authorization: Bearer`、`x-api-key`，Gemini 入口另支持 `x-goog-api-key` | 校验 Key、用户与团队、分组、IP、额度、订阅和资源归属；通用网关拒绝 query 参数传 Key |
 | OAuth 与 pending 补全状态 | auth callback 与补全接口 | 由 provider state、浏览器会话、一次性完成码和过期时间共同约束 |
 | Google GIS ID Token | `/api/v1/auth/oauth/google/one-tap` 请求体 | 经官方验证器校验后，提取 `sub` 和已验证邮箱进入 Google 身份或 pending 流程，仅限该接口使用 |
@@ -106,7 +105,7 @@ RequestLogger
 
 ### 外部支付管理集成
 
-外部支付服务通过管理 API Key（`x-api-key`）调用管理接口；管理员 JWT 用于交互式后台。
+支付相关的管理操作要求管理员登录并携带有效的 Bearer JWT。管理 REST 接口不提供服务间访问凭据。购买页收到的用户身份仅供用户侧操作。
 
 - 余额发放：优先调用 `POST /api/v1/admin/redeem-codes/create-and-redeem`，原子创建并兑换余额兑换码。调用方须提供稳定的业务 `code` 和 `Idempotency-Key`，重试复用这两个值，并按 200、409 和业务错误区分重放、冲突和失败。
 - 查询与手工调账：前置查询使用 `GET /api/v1/admin/users/:id`；`POST /api/v1/admin/users/:id/balance` 仅用于明确的人工增减或补偿，同样要求幂等键。
@@ -157,10 +156,24 @@ RequestLogger
 - 错误处理：非正整数 ID 返回 `400`；Key 不存在、不属于当前用户或系统托管统一返回 `404`；团队 Key 返回与编辑操作一致的团队上下文错误；读取后被并发修改返回 `409 API_KEY_ROTATION_CONFLICT`，调用方须刷新后重试。
 - 领域语义：配置与用量保留、缓存失效及并发轮换规则见 [API Key 凭据轮换](../domains/identity_and_tenancy.md#api_key_rotation)。
 
+<a id="codex_model_discovery"></a>
+### Codex 模型发现
+
+`GET /v1/models` 与裸 `GET /models` 复用 Key 鉴权、权益检查和本地目录，响应标记 `Cache-Control: private, no-store`。[分组开关与清单字段](model_catalog_and_marketplace.md#codex_model_catalog)只控制额外的 Codex 表示。
+
+| 条件 | 行为 |
+| --- | --- |
+| 普通请求 | 保留标准 `object` 与 `data` |
+| 合法 `client_version` 且识别为 Codex 官方客户端，或同版本自定义 app-server 的 Originator 与 UA 配对 | 在标准响应中追加 `models`。无合格条目或完整 JSON 超过 1 MiB 时省略该字段，允许客户端回退 |
+| 显式 `?format=codex`，优先于自动识别 | 仅返回 `models` 数组，无合格条目返回空数组。全部可见分组关闭时返回 403 `CODEX_MODEL_CATALOG_DISABLED`。无需身份提示，不受自动发现体积限制 |
+| 清单目录或属性解析失败 | 返回 503 `MODEL_ATTRIBUTES_UNAVAILABLE` |
+
+客户端标识只参与格式协商。清单不代理上游，`/backend-api/codex/models` 保留 404。
+
 ### 分组协议、价格与路由策略
 
 - 分组协议：分组无 `platform`、`is_default` 及平台筛选；用 `allowed_protocols`、`protocol_fallbacks`（缺键=自动、空数组=仅原生、非空=有序目标）与 `responses_image_policy`，提供商用 `credentials.upstream_protocols`。
-- 兼容与能力查询：`allowed_client_protocols`、旧媒体/Live 开关与提供商文本路由仅作输入兼容，响应和导出统一用新结构。`GET /api/v1/admin/protocol-capabilities` 返回只读协议与转换目录，见[统一协议能力](protocol_capabilities.md)。
+- 兼容与能力查询：`allowed_client_protocols`、旧媒体开关与提供商文本路由仅作输入兼容，响应和导出统一用新结构。`GET /api/v1/admin/protocol-capabilities` 返回只读协议与转换目录，见[统一协议能力](protocol_capabilities.md)。
 - 路由策略与门禁：分组映射用 `routing_policy.model_mapping`（`Record<string,string>`），白名单用 `allowed_models`（`string[]`），均无平台层级。门禁拒绝返回协议 403，未实现入口返回 404。
 - 共享价格配置：`/api/v1/admin/pricing/configs` 及 `/:id` 维护共享价卡。共享价卡和提供商成本价卡均无 `platform`，模型规则统一查重，未知字段返回 400。
 - `reference_model` 规则：价格与属性规则可引用同配置另一具体模型的生效价格（成本条目禁用）；与覆盖字段并存、含通配符或命中映射来源时返回 `400 INVALID_MODEL_REFERENCE`（价格允许 `billing_mode=token` 占位，属性实际路线仍在 `target`）。
@@ -301,7 +314,7 @@ RequestLogger
 
 ### 备份与系统维护
 
-`/api/v1/admin/backups`（`backup`）和 `/api/v1/admin/system`（`ops`）需管理员身份和 step-up；恢复操作复核密码、校验 ID 并使用幂等 envelope。旧 data management 路由保留为已下线错误响应。
+`/api/v1/admin/backups`（`backup`）和 `/api/v1/admin/system`（`ops`）需管理员身份和 step-up；恢复操作复核密码、校验 ID 并使用幂等 envelope。旧 `/api/v1/admin/data-management/*any` 折叠为单条 `410 Gone` 响应，不暴露于 `adminapi`/MCP 目录。
 
 ### SystemOne 与 MCP OAuth 入口
 
@@ -314,8 +327,8 @@ RequestLogger
 需要幂等保护的用户和管理员写接口共用同一幂等协调机制（由 `idempotency` 负责认领、指纹、重放、冲突、退避和响应存储）。
 
 - 键构成与冲突：命令身份由业务 scope、操作者范围、HTTP 方法、路由和 `Idempotency-Key` 组成；同键不同 payload 触发指纹冲突。
-- 响应头与保存：重放响应带 `X-Idempotency-Replayed: true`，处理中或退避中返回 `Retry-After`；存储响应按 UTF-8 截断并脱敏，TTL 与 observe-only 由协调器配置控制。
-- 存储故障策略：用户侧和默认管理员接口在存储不可用时拒绝请求（fail-close）；显式启用降级模式的管理员操作可继续执行并返回 `X-Idempotency-Degraded: store-unavailable`。
+- 响应头与保存：重放响应带 `X-Idempotency-Replayed: true`，处理中或退避中返回 `Retry-After`；响应脱敏后保存，超长响应写入占位 JSON `{"_omitted":true,"reason":"response_too_large"}`（实时响应仍完整返回），TTL 与 observe-only 由协调器控制。
+- 存储故障策略：用户侧与管理员幂等接口均仅采用 fail-close 语义，存储不可用或记录解码失败时拒绝请求，不提供 fail-open 降级模式。
 - 分层与停机：面板命令幂等与 billing 资金事务去重是两层独立保护；维护操作锁拥有独立全局范围与续租机制。应用停机时等待幂等清理 worker 退出后才关闭数据库。
 
 <a id="response_errors"></a>
@@ -350,10 +363,10 @@ RequestLogger
 - 分组禁用客户端协议时，在提供商选择、计费、重试和 fallback 之前返回 403 并记录 `LocalPolicyDenied`。模型列表 GET 不受生成协议开关限制。
 - 错误响应隐去上游凭据、代理 URL、原始 service account、数据库错误和未脱敏请求正文。流式响应一旦开始，无法再写普通 JSON 错误，只能按流协议结束或发送协议允许的错误事件。
 
-<a id="chat_cost_errors"></a>
-### 对话费用保护拒绝
+<a id="api_cost_errors"></a>
+### API 请求费用保护拒绝
 
-仅[对话费用保护](../domains/routing_and_billing.md#chat_cost_guard)在转发前拦截的下列四类请求使用英文金额提示，并以 `No charges were incurred.` 结尾。普通 RPM、其他资金准入、服务故障和已经转发的请求均不附加该提示。
+[API 请求费用保护](../domains/routing_and_billing.md#api_cost_guard)在首次转发前拦截下列四类请求时，英文金额提示以 `No charges were incurred.` 结尾。换号后的拒绝、普通 RPM、其他资金准入和服务故障不附加该提示。明确生图时建议减少张数、降低分辨率或画质。
 
 | HTTP | 错误码 | 提示内容 |
 | --- | --- | --- |
@@ -362,6 +375,8 @@ RequestLogger
 | 403 | `insufficient_estimated_quota` | 预估费用与可用额度，建议缩短对话或充值，自动结算另建议购买订阅 |
 | 403 | `insufficient_subscription_quota` | 预估费用与指定订阅剩余额度，建议缩短对话或切换订阅，符合条件的本人另提示可在面板撤销 |
 
+- Images 换号后若因费用保护被拒，已发送 JSON 空白保活的请求仍以 JSON 错误对象结束。已开始 SSE 的请求发送错误事件。均保留已提交的 HTTP 状态，在监控中记录原本要返回的状态。
+- 请求尚未估价时，如果鉴权发现仅因任务预占而没有可用额度，标准入口返回 429 和 `CONCURRENT_COST_LIMIT_EXCEEDED`，不附带金额。
 - 金额使用站点余额单位的英文显示名，缺少译文时回退到站点原文。默认两位小数，小额和相近的费用按需提高精度。不披露透支容忍值或估算系数。
 - OpenAI 与 Anthropic 在 `error.code` 返回错误码。已提交的 SSE 保留 HTTP 状态，Responses 使用 `response.failed` 的 `response.error`，Chat 与 Messages 使用 `event: error`。
 - Gemini 原生与转换路径保留 Google 数值 `error.code` 与 `status`，在 `error.details` 的 `google.rpc.ErrorInfo` 中提供大写 `reason` 和原码 `metadata.code`，流式为纯 data 帧。
@@ -381,6 +396,8 @@ RequestLogger
 | 首次准入分解 | `request_body_read_ms`、`preprocess_ms`、`user_slot_wait_ms`、`provider_slot_wait_ms`、`retry_provider_slot_wait_ms`、`provider_slot_acquired_ms` | 分解首次准入前耗时：原始 body 读取才计入 `request_body_read_ms`，容量检查执行时间归 `preprocess_ms`，等待只统计检查间排队，`retry_provider_slot_wait_ms` 单列后续重试等待。`provider_slot_acquired_ms` 是首次取得槽位的时刻，不可与连接、发送、响应和输出事件作时长相加。 |
 | 准入冻结标记 | `timing_admitted` | 启用 HTTP 文本计时的请求（含原生 Gemini 和 Antigravity 专用入口）在取得槽位后、粘性绑定和上游执行前记录准入，首次置为 `1` 并冻结四段耗时与槽位时刻，重试不移动；始终未取得槽位保持 `0` 且无槽位时刻。 |
 | 可选细分子阶段与载荷体积 | `request_raw_bytes`、`request_decoded_bytes`、`request_compressed`、`upstream_request_bytes`；`request_body_decode_ms`、`ingress_validate_ms`、`bootstrap_ms`、`moderation_extract_ms`、`moderation_external_ms`、`session_ms`、`scheduler_select_ms`、`provider_prepare_ms` | 按实际路径附带于 `detailed_timing` 和失败阶段快照。`request_decoded_bytes` 为解压与宽容 JSON 规范化后字节，`request_compressed` 为 `0`/`1`，`upstream_request_bytes` 为当次上游实际发送字节。准入前子阶段属 `preprocess_ms` 细分，`provider_prepare_ms` 为取得槽位后至上游交换开始前的报文准备耗时，均不改变前述四段准入耗时求和关系。 |
+| 出站压缩 | `upstream_request_original_bytes`、`upstream_request_compressed`、`upstream_request_zstd_level`、`upstream_request_compression_ms` | 压缩前 JSON 字节数和是否采用（0/1）。仅在尝试编码时记录等级和编码耗时，未采用结果也计时。耗时属于请求准备工作，不重复计入总耗时。历史缺失不补零。 |
+| 压缩结果 | `upstream_request_compression_status` | 管理端与失败快照保存数字，CSV 导出对应名称。1 disabled、2 below_threshold、3 busy、4 memory_limit、5 no_gain、6 encode_error、7 compressed、8 canceled。仅 7 发送压缩正文，8 表示编码前已取消。 |
 | 下游交付时刻 | `first_visible_output_ms`、`first_downstream_flush_ms` | 分别表示成功写入最终下游 writer 和包含上游事件的首次 HTTP Flush（可由元数据触发）；二者不证明客户端已收到或渲染，本地错误与排队心跳不建立。 |
 
 内容判定与 TPS 计算规则：
@@ -426,6 +443,11 @@ RequestLogger
 | `/v1/images/batches` 及其全部子路径（含无 `/v1` 前缀别名） | `404` | 同步生图使用 `/v1/images/generations`、`/v1/images/edits` 或 Gemini `:generateContent`；控制台异步生图使用创作台 `/api/v1/creative/*` |
 | 分组 `allow_batch_image_generation`、协议 `image_batches`、上游协议 `gemini_batch_generate_content` / `vertex_batch_prediction` | `400` | 无 |
 | 价格配置 `batch_image_discount_multiplier`、`batch_image_hold_multiplier` | `400` | 无 |
+| `POST /v1/live`、`GET /v1/live/:call_id`、`POST /backend-api/codex/realtime/calls`、`GET /backend-api/codex/:call_id` | `404` | 无（OpenAI Live 已移除；xAI Grok 实时语音仍保留 `GET /v1/realtime`） |
+| `GET /api/v1/admin/groups/live-capability` | 已从路由/OpenAPI/MCP 移除；命中 `/api/v1/admin/groups/:id` 按非法 ID 返回 `400` | 无 |
+| 分组 `allow_live`、协议 `openai_live` | `400` | 无（`tokenrouter-data` v2 归档导入会自动忽略 OpenAI OAuth 中的旧 `openai_live`） |
+| `/api/v1/admin/data-management/*`（原 17 条路由） | `410` | 折叠为单条通配 `410 Gone`（不入 MCP 目录）；改用 `/api/v1/admin/backups` |
+| `GET /api/v1/admin/ops/ws/qps` | `404` | 改用 `GET /api/v1/admin/ops/realtime-traffic` 等 HTTP 轮询接口 |
 
 <a id="product_name_compatibility"></a>
 ## 产品名称兼容
@@ -433,7 +455,6 @@ RequestLogger
 - 数据导入导出：提供商和代理导出使用 `type=tokenrouter-data`、`version=2`；导入兼容 `type=sub2api-data` 的 v2 文件，拒绝 v1、缺版本或含不支持字段的文件，不因此重新启用旧账号集合。
 - 关联请求头：网关响应同时输出同值的 `X-TokenRouter-Request-ID` 和 `X-Sub2API-Request-ID`；入口会剥离这两个内部头，调用方无法指定内部身份，也不会透传给上游。`X-Client-Request-ID` 用法不变。
 - Grok 缓存头：Grok 请求缓存开关优先读取 `X-TokenRouter-Grok-Client-Tool-Cache`（显式关闭优先），缺失时兼容 `X-Sub2API-Grok-Client-Tool-Cache`，二者仅本地生效。
-- Ops WebSocket：优先协商 `tokenrouter-admin`，兼容 `sub2api-admin`；JWT 继续通过独立 `jwt.<token>` 项提供且不回显。
 - 浏览器存储键：语言设置和登录协议确认使用 `tokenrouter_` 前缀。新键无值时复制旧键值（协议仍按 revision 判定）；新键已有值或撤回记录时以新键为准。可重建缓存直接使用新名，旧缓存自然失效。
 
 ## 新增接口检查清单

@@ -28,7 +28,6 @@ const {
   getWebSearchEmulationConfig,
   updateWebSearchEmulationConfig,
   testWebSearchEmulation,
-  getAdminApiKey,
   getOverloadCooldownSettings,
   getOpenAI403CooldownSettings,
   updateOpenAI403CooldownSettings,
@@ -63,7 +62,6 @@ const {
   getWebSearchEmulationConfig: vi.fn(),
   updateWebSearchEmulationConfig: vi.fn(),
   testWebSearchEmulation: vi.fn(),
-  getAdminApiKey: vi.fn(),
   getOverloadCooldownSettings: vi.fn(),
   getOpenAI403CooldownSettings: vi.fn(),
   updateOpenAI403CooldownSettings: vi.fn(),
@@ -126,7 +124,7 @@ const localeRef = await vi.hoisted(async () => {
   return ref('zh-CN')
 })
 
-vi.mock('@/api', () => ({
+vi.mock('@/api/admin', () => ({
   adminAPI: {
     settings: {
       getSettings,
@@ -136,7 +134,6 @@ vi.mock('@/api', () => ({
       getWebSearchEmulationConfig,
       updateWebSearchEmulationConfig,
       testWebSearchEmulation,
-      getAdminApiKey,
       getOverloadCooldownSettings,
       getOpenAI403CooldownSettings,
       updateOpenAI403CooldownSettings,
@@ -174,7 +171,7 @@ vi.mock('@/api/marketplace', () => ({
   getMarketplaceStats,
 }))
 
-vi.mock('@/stores', () => ({
+vi.mock('@/stores/app', () => ({
   // useAppStore exposes notification and public settings spies to the mounted page.
   useAppStore: () => ({
     showError,
@@ -224,9 +221,10 @@ vi.mock('@/composables/useBalanceDisplay', () => ({
   }),
 }))
 
+// A deep link selects the initial panel before navigation becomes interactive.
+const useRoute = vi.hoisted(() => vi.fn(() => ({ query: {}, hash: '' })))
 vi.mock('vue-router', () => ({
-  // useRoute supplies an empty route so the page selects its default tab.
-  useRoute: () => ({ query: {}, hash: '' }),
+  useRoute,
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -300,6 +298,9 @@ vi.mock('vue-i18n', async () => {
     'admin.settings.paymentVisibleMethods.sourceRequiredError':
       '{title} 已启用，请先选择支付来源。',
     'admin.settings.payment.configGuide': '查看支付配置说明',
+    'payment.methods.stripe': 'Stripe',
+    'payment.methods.alipay': '支付宝',
+    'payment.methods.wxpay': '微信支付',
     'admin.settings.gatewaySections.label': '网关设置分类',
     'admin.settings.gatewaySections.general': '通用',
     'admin.settings.gatewaySections.anthropic': 'Anthropic',
@@ -890,7 +891,6 @@ describe('admin SettingsView payment visible method controls', () => {
     updateSettings.mockReset()
     getWebSearchEmulationConfig.mockReset()
     updateWebSearchEmulationConfig.mockReset()
-    getAdminApiKey.mockReset()
     getOverloadCooldownSettings.mockReset()
     getOpenAI403CooldownSettings.mockReset()
     updateOpenAI403CooldownSettings.mockReset()
@@ -925,10 +925,6 @@ describe('admin SettingsView payment visible method controls', () => {
     updateWebSearchEmulationConfig.mockResolvedValue({
       enabled: false,
       providers: [],
-    })
-    getAdminApiKey.mockResolvedValue({
-      exists: false,
-      masked_key: '',
     })
     getOverloadCooldownSettings.mockResolvedValue({
       enabled: true,
@@ -982,6 +978,37 @@ describe('admin SettingsView payment visible method controls', () => {
     })
     fetchPublicSettings.mockResolvedValue(undefined)
     adminSettingsFetch.mockResolvedValue(undefined)
+  })
+
+  // Older responses omit the thresholds. The draft uses site defaults and
+  // persists explicit zero independently of the token limit.
+  it('validates and persists global marketplace sample thresholds', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const samples = wrapper.get<HTMLInputElement>('#marketplace-metrics-min-samples')
+    const tokens = wrapper.get<HTMLInputElement>('#marketplace-metrics-min-input-tokens')
+    expect(samples.element.value).toBe('5')
+    expect(tokens.element.value).toBe('10000')
+    expect(samples.element.max).toBe(String(Number.MAX_SAFE_INTEGER))
+    expect(tokens.element.max).toBe(String(Number.MAX_SAFE_INTEGER))
+    for (const invalid of ['', '-1', '1.5', String(Number.MAX_SAFE_INTEGER + 1)]) {
+      await samples.setValue(invalid)
+      await saveFromSaveBar(wrapper)
+      expect(showError).toHaveBeenCalledWith('admin.settings.marketplaceMetrics.invalidThreshold')
+      expect(updateSettings).not.toHaveBeenCalled()
+    }
+    await samples.setValue('0')
+    await tokens.setValue(String(Number.MAX_SAFE_INTEGER + 1))
+    await saveFromSaveBar(wrapper)
+    expect(updateSettings).not.toHaveBeenCalled()
+    await tokens.setValue(String(Number.MAX_SAFE_INTEGER))
+    await saveFromSaveBar(wrapper)
+    expect(updateSettings.mock.calls[0]?.[0]).toMatchObject({
+      marketplace_metrics_min_samples: 0,
+      marketplace_metrics_min_input_tokens: Number.MAX_SAFE_INTEGER,
+    })
+    expect(samples.element.value).toBe('0')
+    expect(tokens.element.value).toBe(String(Number.MAX_SAFE_INTEGER))
   })
 
   // Saving a dirty bulk field crosses four asynchronous persistence and refresh
@@ -2752,7 +2779,6 @@ describe('admin SettingsView security tab controls', () => {
     updateSettings.mockReset()
     getWebSearchEmulationConfig.mockReset()
     updateWebSearchEmulationConfig.mockReset()
-    getAdminApiKey.mockReset()
     getOverloadCooldownSettings.mockReset()
     getOpenAI403CooldownSettings.mockReset()
     updateOpenAI403CooldownSettings.mockReset()
@@ -2788,10 +2814,6 @@ describe('admin SettingsView security tab controls', () => {
     updateWebSearchEmulationConfig.mockResolvedValue({
       enabled: false,
       providers: [],
-    })
-    getAdminApiKey.mockResolvedValue({
-      exists: false,
-      masked_key: '',
     })
     getOverloadCooldownSettings.mockResolvedValue({
       enabled: true,
@@ -2839,6 +2861,21 @@ describe('admin SettingsView security tab controls', () => {
     })
     fetchPublicSettings.mockResolvedValue(undefined)
     adminSettingsFetch.mockResolvedValue(undefined)
+  })
+
+  // Registration remains available while the retired credential has neither a
+  // loading placeholder nor an editor in the security panel.
+  it('shows registration without a global credential during and after loading', async () => {
+    useRoute.mockReturnValueOnce({ query: { tab: 'security' }, hash: '' })
+    const pending = Promise.withResolvers<typeof baseSettingsResponse>()
+    getSettings.mockReturnValueOnce(pending.promise)
+    const wrapper = mountView()
+    expect(wrapper.text()).toContain('admin.settings.registration.title')
+    expect(wrapper.text()).not.toContain('admin.settings.adminApiKey.title')
+    pending.resolve(baseSettingsResponse)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="frontend-url-input"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('admin.settings.adminApiKey.title')
   })
 
   // Password reset and email verification are disabled when the frontend URL
