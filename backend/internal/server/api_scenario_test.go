@@ -1276,6 +1276,7 @@ func TestAPIContracts(t *testing.T) {
  "localized_settings": {"balance_unit_name": {"source_locale": null, "source": "USD", "translations": {}, "revision": 0, "source_revision": 0}, "balance_low_notify_recharge_url": {"source_locale": null, "source": "", "translations": {}, "revision": 0, "source_revision": 0}, "oidc_connect_provider_name": {"source_locale": null, "source": "OIDC", "translations": {}, "revision": 0, "source_revision": 0}, "payment_help_text": {"source_locale": null, "source": "", "translations": {}, "revision": 0, "source_revision": 0}, "payment_help_image_url": {"source_locale": null, "source": "", "translations": {}, "revision": 0, "source_revision": 0}, "payment_product_name_prefix": {"source_locale": null, "source": "", "translations": {}, "revision": 0, "source_revision": 0}, "payment_product_name_suffix": {"source_locale": null, "source": "", "translations": {}, "revision": 0, "source_revision": 0}, "smtp_from_name": {"source_locale": null, "source": "TokenRouter", "translations": {}, "revision": 0, "source_revision": 0}},
 "site_name": "TokenRouter",
 						"site_logo": "",
+ "site_favicon_ready": false,
  "site_share_image": "",
 						"site_subtitle": "Subtitle",
 						"api_base_url": "https://api.example.com",
@@ -1478,6 +1479,8 @@ func TestAPIContracts(t *testing.T) {
 					"payment_balance_recharge_multiplier": 0,
 					"payment_base_currency": "CNY",
 					"payment_exchange_rates": {},
+					"payment_exchange_rate_auto_currencies": null,
+					"payment_exchange_rate_sync_state": null,
 					"payment_subscription_usd_to_cny_rate": 0,
 					"payment_recharge_fee_rate": 0,
 					"payment_method_fees": {},
@@ -1679,6 +1682,7 @@ func TestAPIContracts(t *testing.T) {
  "localized_settings": {"balance_unit_name": {"source_locale": null, "source": "USD", "translations": {}, "revision": 0, "source_revision": 0}, "balance_low_notify_recharge_url": {"source_locale": null, "source": "", "translations": {}, "revision": 0, "source_revision": 0}, "oidc_connect_provider_name": {"source_locale": null, "source": "", "translations": {}, "revision": 0, "source_revision": 0}, "payment_help_text": {"source_locale": null, "source": "", "translations": {}, "revision": 0, "source_revision": 0}, "payment_help_image_url": {"source_locale": null, "source": "", "translations": {}, "revision": 0, "source_revision": 0}, "payment_product_name_prefix": {"source_locale": null, "source": "", "translations": {}, "revision": 0, "source_revision": 0}, "payment_product_name_suffix": {"source_locale": null, "source": "", "translations": {}, "revision": 0, "source_revision": 0}, "smtp_from_name": {"source_locale": null, "source": "", "translations": {}, "revision": 0, "source_revision": 0}},
 "site_name": "TokenRouter",
 						"site_logo": "",
+ "site_favicon_ready": false,
  "site_share_image": "",
 						"site_subtitle": "Subscription to API Conversion Platform",
 					"api_base_url": "",
@@ -1848,6 +1852,8 @@ func TestAPIContracts(t *testing.T) {
 					"payment_balance_recharge_multiplier": 0,
 					"payment_base_currency": "CNY",
 					"payment_exchange_rates": {},
+					"payment_exchange_rate_auto_currencies": null,
+					"payment_exchange_rate_sync_state": null,
 					"payment_subscription_usd_to_cny_rate": 0,
 					"payment_recharge_fee_rate": 0,
 					"payment_method_fees": {},
@@ -3667,7 +3673,7 @@ func (r *stubUsageLogRepo) GetProviderTodayStats(ctx context.Context, providerID
 
 // GetDashboardStats rejects dashboard aggregation with the fixture's
 // unimplemented-operation error.
-func (r *stubUsageLogRepo) GetDashboardStats(ctx context.Context) (*usagecore.DashboardStats, error) {
+func (r *stubUsageLogRepo) GetDashboardStats(ctx context.Context, rawStart, now time.Time, useAggregates bool) (*usagecore.DashboardStats, error) {
 	return nil, errors.New("not implemented")
 }
 
@@ -3990,12 +3996,6 @@ func (r *stubUsageLogRepo) GetStatsWithFilters(ctx context.Context, filters usag
 // GetAllGroupUsageSummary rejects group usage summaries with the fixture's
 // unimplemented-operation error.
 func (r *stubUsageLogRepo) GetAllGroupUsageSummary(ctx context.Context, todayStart time.Time) ([]usagecore.GroupUsageSummary, error) {
-	return nil, errors.New("not implemented")
-}
-
-// GetDashboardStatsWithRange rejects range dashboard aggregation with the
-// fixture's unimplemented-operation error.
-func (r *stubUsageLogRepo) GetDashboardStatsWithRange(ctx context.Context, start, end time.Time) (*usagecore.DashboardStats, error) {
 	return nil, errors.New("not implemented")
 }
 

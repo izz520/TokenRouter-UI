@@ -6,6 +6,7 @@ import (
 	"github.com/TokenFlux/TokenRouter/internal/payment"
 	"github.com/TokenFlux/TokenRouter/internal/settings/composite"
 	settingsdto "github.com/TokenFlux/TokenRouter/internal/settings/httpapi/dto"
+	"github.com/TokenFlux/TokenRouter/internal/site"
 	"github.com/TokenFlux/TokenRouter/internal/site/content"
 	sitedto "github.com/TokenFlux/TokenRouter/internal/site/httpapi/dto"
 )
@@ -146,6 +147,7 @@ func buildSystemSettingsResponse(
 		DefaultLocale:                                    settings.DefaultLocale,
 		SiteName:                                         settings.SiteName,
 		SiteLogo:                                         settings.SiteLogo,
+		SiteFaviconReady:                                 site.FaviconReady(settings.StoredValues),
 		SiteShareImage:                                   settings.SiteShareImage,
 		SiteSubtitle:                                     settings.SiteSubtitle,
 		APIBaseURL:                                       settings.APIBaseURL,
@@ -282,6 +284,8 @@ func buildSystemSettingsResponse(
 		PaymentBalanceRechargeMultiplier:                 paymentCfg.BalanceRechargeMultiplier,
 		PaymentBaseCurrency:                              paymentCfg.EffectiveBaseCurrency(),
 		PaymentExchangeRates:                             paymentCfg.EffectiveExchangeRates(),
+		PaymentExchangeRateAutoCurrencies:                paymentCfg.ExchangeRateAutoCurrencies,
+		PaymentExchangeRateSyncState:                     paymentCfg.ExchangeRateSyncState,
 		PaymentSubscriptionUSDToCNYRate:                  paymentCfg.SubscriptionUSDToCNYRate,
 		PaymentRechargeFeeRate:                           paymentCfg.RechargeFeeRate,
 		PaymentMethodFees:                                paymentCfg.MethodFees,

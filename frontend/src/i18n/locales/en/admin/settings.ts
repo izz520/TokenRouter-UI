@@ -1027,6 +1027,10 @@ export default {
       uploadImage: 'Upload Image',
       remove: 'Remove',
       logoHint: 'PNG, JPG, or SVG. Max 300KB. Recommended: 80x80px square image.',
+      generateFavicon: 'Generate favicon',
+      faviconPending: 'Save settings to publish this favicon.',
+      faviconFailed:
+        'Could not generate the favicon. The site will keep using the logo. Try uploading a local image.',
       logoSizeError: 'Image size exceeds 300KB limit ({size}KB)',
       logoTypeError: 'Please select an image file',
       logoReadError: 'Failed to read the image file',
@@ -1092,7 +1096,31 @@ export default {
         '3-letter ISO currency code used for balance top-ups, global limits, and unlabeled plans (default CNY)',
       exchangeRatesTitle: 'Settlement Exchange Rates',
       exchangeRatesHint:
-        'Enter rates as 1 foreign unit = X {baseCurrency} (for example, 1 USD = 7.25 CNY). Cross-currency gateways without a positive rate remain disabled at checkout.',
+        'Rates use 1 foreign unit = X {baseCurrency}. Automatic mode checks Frankfurter daily reference rates every 6 hours. Cross-currency methods need a valid rate.',
+      exchangeMode: '{currency} rate mode',
+      exchangeManualLabel: 'Manual rate for {currency}',
+      exchangeAuto: 'Automatic',
+      exchangeManual: 'Manual',
+      exchangeSync: 'Sync now',
+      exchangeSyncing: 'Syncing…',
+      exchangeSaveFirst:
+        'Save your rate settings first. New automatic currencies will sync after saving.',
+      exchangeLastSuccess: 'Last successful sync: {time}',
+      exchangeQuoteDate: 'Quote date: {date}',
+      exchangeFallback: 'Using the saved manual rate until the first successful sync.',
+      exchangePending: 'Pending sync',
+      exchangeRetained: 'Using the last valid rate.',
+      exchangeUnavailable: 'Related cross-currency payments are unavailable.',
+      exchangeStale: 'This quote is over 7 days old. Please check the rate.',
+      exchangeSyncSuccess: 'Exchange rates synced',
+      exchangeSyncPartial: 'Some rates could not be synced. Check the affected currencies.',
+      exchangeConfigChanged: 'Exchange rate settings changed. Refresh the page.',
+      exchangeErrors: {
+        unavailable: 'Rate provider unavailable.',
+        missing: 'No quote for this currency.',
+        invalid: 'Invalid quote or date.',
+        older: 'The quote predates the saved rate.',
+      },
       exchangeRatesEmpty:
         'No foreign settlement rates configured. Same-currency gateways work directly; add a rate before enabling foreign-currency gateways.',
       addExchangeRate: 'Add Currency Rate',
@@ -1249,6 +1277,9 @@ export default {
       customMethodUpstreamType: 'Upstream type',
       customMethodDisplayName: 'Display name',
       customMethodDisplayNamePlaceholder: 'e.g. Credit card',
+      stripeAutoCreateInvoice: 'Automatically generate invoices',
+      stripeAutoCreateInvoiceHint:
+        'Stripe creates an invoice after payment. Turn this off for all active Stripe instances to skip the billing form. Receipts remain available. Changes apply only to new orders.',
       stripeWebhookHint: 'Configure the following URL as a Webhook endpoint in Stripe Dashboard:',
       stripeWebhookApiVersionHint:
         'Set this Webhook endpoint API version to match the integrated Stripe SDK. Recommended: {version}. A mismatch can cause webhook parsing errors.',
@@ -1897,6 +1928,7 @@ export default {
 
     // Messages
     nameRequired: 'Please enter rule name',
+    invalidResponseCode: 'Enter an integer between 400 and 599 for the error status code.',
     conditionsRequired: 'Please configure at least one error code or keyword',
     ruleCreated: 'Rule created successfully',
     ruleUpdated: 'Rule updated successfully',

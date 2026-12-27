@@ -281,7 +281,7 @@ token 计费支持 `max_reasoning_effort_multiplier`（有限正数，`1` 不加
 
 | 入口或场景 | 计费计数口径 | 费用、默认单价与倍率规则 |
 | --- | --- | --- |
-| 独立 Search（`POST /v1/tools/search`、`/tools/search`） | 仅 HTTP 200 且响应 `results` 非空时计 1 次 Search，空结果计 0 次 | 按 `deepseek_search_price_per_1k`（默认 `$0.75/1K`）与非高峰基础倍率以 `per_request` 结算；逻辑模型记为 `deepseek-search` |
+| [独立 Search](../interfaces/http_api.md#deepseek_search)（网页搜索、以文搜图、以图搜图） | 仅 HTTP 200 且响应 `results` 非空时计 1 次 Search，空结果计 0 次。与条数、图片数量和正文类型无关 | 按 `deepseek_search_price_per_1k`（默认 `$0.75/1K`）与非高峰基础倍率以 `per_request` 结算；逻辑模型记为 `deepseek-search` |
 | 独立 Fetch（`POST /v1/tools/fetch`、`/tools/fetch`） | 仅 HTTP 200 且响应 `content` 非空时计 1 次 Fetch，空内容计 0 次 | 按 `deepseek_fetch_price_per_1k`（默认 `$0.75/1K`）与非高峰基础倍率以 `per_request` 结算；逻辑模型记为 `deepseek-fetch` |
 | 独立 OCR（`POST /v1/tools/ocr`、`/tools/ocr`） | `multipart/form-data` 上传图片或 PDF，仅 HTTP 200 时按响应正整数 `page_count` 计页数，忽略响应内参考性 `usage` token 字段 | 按 `page_count / 1000 × deepseek_ocr_price_per_1k_pages`（默认 `$0.225/千页`）与非高峰基础倍率以 `per_request` 结算；逻辑模型记为 `deepseek-ocr` |
 | 独立 TTS（`POST /v1/tools/tts`、`/tools/tts`） | JSON 提交 `text` 与 `voice_id`，仅 HTTP 200 且返回非空 `audio/wav` 字节时按请求 `text` 的 Unicode 字符数计数 | 按 `chars / 10000 × deepseek_tts_price_per_10k_chars`（默认 `$0.45/万字符`）与非高峰基础倍率以 `per_request` 结算；逻辑模型记为 `deepseek-tts` |
@@ -394,7 +394,7 @@ HTTP 首次转发可复用鉴权时按付款人和最终分组筛选的订阅。
 - 异步资金来源与团队归属：结算命令和指纹携带结算模式与指定订阅 ID，异步落账不受后续 Key 改配影响；团队请求锁定付款 owner 并同时按行为成员累计周期用量。
 - 创作台使用 PostgreSQL 持久化预占，独立于 API 开关和保护系数。预占、实扣和释放各用稳定动作 ID。指纹包含任务、原预占身份、付款人、分组、结算模式、指定订阅和不可变金额参数。按付款人、任务、订阅顺序加锁，死锁重试整个事务。
 - 预占按优先级记录各订阅的基础费用、倍率、用量窗口起点和冻结的钱包差额。释放时逐项核对窗口，只退回原窗口的未用部分。预占不借用透支容忍度，Redis 占额读取失败时暂缓受理。
-- 任务快照的基础金额和倍率先按 PostgreSQL 的 10 位小数规则舍入，再生成指纹。Key 的总配额和滚动用量分别将原预占及实扣量化至 8 位再求差，成员用量按 10 位处理。普通请求的原始指纹口径保持不变。
+- 创作台写入任务前将创建时间截断到微秒，确保首次预占和重新加载后生成指纹时使用相同的时间。任务快照的基础金额和倍率先按 PostgreSQL 的 10 位小数规则舍入，再生成指纹。Key 的总配额和滚动用量分别将原预占及实扣量化至 8 位再求差，成员用量按 10 位处理。普通请求的原始指纹口径保持不变。
 - 实扣先保留原订阅所需份额，再按普通请求规则分配全部剩余基础费用，包括原钱包冻结份额。仅最后的缺口按余额倍率扣款，可形成欠费。原冻结全额解除。实扣凭证与账户、Key、提供商和去重同步提交。重试读取凭证，不能按当前余额推算首次实扣。
 
 <a id="system_model_cost"></a>

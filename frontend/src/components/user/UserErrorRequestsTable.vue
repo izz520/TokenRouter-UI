@@ -80,14 +80,14 @@
         <template #cell-group="{ row }">
           <span
             v-if="row.group_name"
-            :class="[
-              'inline-flex items-center rounded-compact px-2 py-0.5 text-xs font-medium',
+            class="group-tag px-2 font-medium"
+            :class="
               resolveGroupBadgeClass({
                 name: row.group_name,
                 models: row.model ? [row.model] : undefined,
                 platform: row.platform,
-              }),
-            ]"
+              })
+            "
             >{{ row.group_name }}</span
           >
           <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>

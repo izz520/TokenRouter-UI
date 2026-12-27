@@ -76,14 +76,14 @@
           </div>
           <span
             v-if="row.group_name"
-            :class="[
-              'inline-flex rounded-compact px-2.5 py-1 text-xs font-medium',
+            class="group-tag px-2.5 font-medium"
+            :class="
               resolveGroupBadgeClass({
                 name: row.group_name,
                 models: row.model ? [row.model] : undefined,
                 platform: 'openai',
-              }),
-            ]"
+              })
+            "
           >
             {{ row.group_name }}
           </span>
@@ -155,14 +155,14 @@
           </div>
           <span
             v-if="row.group_name"
-            :class="[
-              'inline-flex rounded-compact px-2.5 py-1 text-xs font-medium',
+            class="group-tag px-2.5 font-medium"
+            :class="
               resolveGroupBadgeClass({
                 name: row.group_name,
                 models: row.model ? [row.model] : undefined,
                 platform: 'openai',
-              }),
-            ]"
+              })
+            "
           >
             {{ row.group_name }}
           </span>

@@ -18,6 +18,15 @@ import type { UsageRankingSortBy } from '@/api/usage.types'
  * templates, cooldowns, rectifiers, web-search emulation, and pre-aggregation.
  */
 
+/** ExchangeRateStatus records a provider day separately from local refresh times. */
+export interface ExchangeRateStatus {
+  source: 'pending' | 'manual' | 'frankfurter' // Origin of the effective value.
+  quote_date?: string // Provider calendar day.
+  last_attempt_at?: string // Most recent refresh attempt.
+  last_success_at?: string // Most recent accepted quote.
+  error?: 'unavailable' | 'missing' | 'invalid' | 'older' // Sanitized failure reason.
+}
+
 /**
  * PaymentMethodFeeConfig combines one payment method's enabled flag with fixed
  * and proportional fee amounts.
@@ -283,6 +292,7 @@ export interface SystemSettings extends AuthSourceDefaultFields {
   default_locale: string // Configured default locale.
   site_name: string // Configured site name.
   site_logo: string // Configured site logo.
+  site_favicon_ready?: boolean // A PNG is published for the custom logo.
   site_share_image: string // Saved cover image data URL.
   site_subtitle: string // Configured site subtitle.
   api_base_url: string // API base URL.
@@ -442,6 +452,8 @@ export interface SystemSettings extends AuthSourceDefaultFields {
   cyber_session_block_enabled: boolean // Cyber session block enabled.
   cyber_session_block_ttl_seconds: number // Cyber session block ttl seconds.
   payment_base_currency: string // Payment pricing base currency.
+  payment_exchange_rate_auto_currencies?: string[] // Server-managed codes.
+  payment_exchange_rate_sync_state?: Record<string, ExchangeRateStatus> // Read-only diagnostics.
   payment_exchange_rates: Record<string, number> // Foreign-to-base payment exchange rates.
   payment_min_amount: number // Payment min amount.
   payment_max_amount: number // Payment max amount.
@@ -576,6 +588,7 @@ export interface UpdateSettingsRequest extends AuthSourceDefaultFields {
   default_locale?: string // Requested default locale.
   site_name?: string // Requested site name.
   site_logo?: string // Requested site logo.
+  site_favicon?: string // Derived PNG data URL for the submitted logo.
   site_share_image?: string // Uploaded cover; empty removes it.
   site_subtitle?: string // Requested site subtitle.
   api_base_url?: string // API base URL.
@@ -734,6 +747,7 @@ export interface UpdateSettingsRequest extends AuthSourceDefaultFields {
   cyber_session_block_enabled?: boolean // Cyber session block enabled.
   cyber_session_block_ttl_seconds?: number // Cyber session block ttl seconds.
   payment_base_currency?: string // Payment pricing base currency.
+  payment_exchange_rate_auto_currencies?: string[] // Server-managed codes.
   payment_exchange_rates?: Record<string, number> // Foreign-to-base payment exchange rates.
   payment_min_amount?: number // Payment min amount.
   payment_max_amount?: number // Payment max amount.

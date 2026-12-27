@@ -12,7 +12,7 @@
   - [已退役和改名的键](#retired_and_renamed_keys)：v2 移除或改名的配置项速查。
 - [首次初始化](#首次初始化)：setup 锁定规则、自动/交互安装和 JWT secret 引导。
 - [数据库运行时设置](#runtime_settings)：热更新策略、保存事务和各功能域运行时参数。
-  - [bStats 安装统计](#bstats_reporting)、[社交分享](#社交分享)、[通知与 SMTP](#notification_delivery)、[搜索配置发布](#search_configuration)、[高级调度参数](#高级调度参数)。
+  - [bStats 安装统计](#bstats_reporting)、[站点图标](#site_favicon)、[社交分享](#社交分享)、[通知与 SMTP](#notification_delivery)、[搜索配置发布](#search_configuration)、[高级调度参数](#高级调度参数)。
 - [领域配置](#领域配置)：业务实体专用表与进程/运行时设置的边界。
 - [前端变量](#前端变量)：`VITE_*` 构建变量与后端公开配置的区分。
 - [新增配置检查清单](#新增配置检查清单)：新增或迁移配置时的核对项。
@@ -278,6 +278,8 @@ setup 与主服务共用配置文件查找规则（含 `CONFIG_FILE` 与 `/etc/t
 - 提交后应用失败：若必要运行时应用失败，返回 `SETTINGS_APPLY_FAILED` 且 metadata 标明 `persisted=true` 与失败模块，不假回滚也不自动重写重试。
 - 专用入口与通知：专用设置按"校验 -> 批量原子写入 -> 刷新缓存 -> 触发更新通知"执行。单实例内同步通知订阅者，注销操作幂等（阻止未领取回调，已领取可完成一次）。
 - 版本与公开读取：版本字段按应用版本赋值且 JSON 可省略；运营内容维护持久化 `revision`，事务内冲突返回 409（综合设置读取保存原始快照供各模块校验）。公开 API、HTML 注入和 CSP 一次批量查询，OAuth secret 不进入前端。
+- 支付汇率：综合设置、独立支付设置与后台同步共用同一个更新协调器，自动报价不接收客户端回写，见[自动结算汇率](../domains/payments_and_entitlements.md#automatic_exchange_rates)。
+- 汇率出站：固定 HTTPS 端点，禁止重定向，遵循普通上游的 [DNS 校验](../operations/upstream_transport_security.md#目标与重定向校验)。复用 `outbound_proxy.url`，仅当代理初始化失败且 `allow_direct_on_error=true` 时允许改为直连。
 - 部分更新：支付配置部分更新区分"省略（保留原值）"与"显式清空（空切片、空 map、空串或 `false`）"，分阶段写入时后阶段缺省值不覆盖前阶段已持久化配置。
 - 敏感字段与容错：敏感字段在管理页返回掩码或空串，提交省略或空白保留原值。写库失败保持内存快照不变；写库成功但通知失败记录可观测错误，靠 TTL 或重载恢复。验证码设置一次批量读取，保证同请求一致。
 
@@ -294,6 +296,14 @@ setup 与主服务共用配置文件查找规则（含 `CONFIG_FILE` 与 `/etc/t
 ### 用户可见文案
 
 站点文案用 `site_texts`，独立运营文案用 `localized_settings`，见[用户侧国际化](user_localization.md#content_owners)。`default_locale` 初始 `en`；站点名、标题和副标题拒绝 `_zh`、`_en` 写入，返回 `REMOVED_SETTING_FIELD`。
+
+<a id="site_favicon"></a>
+### 站点图标
+
+- 管理员保存综合设置时，若 `site_logo` 已更换或尚无配套图标，浏览器会将 Logo 等比缩放、居中绘制为 192 × 192 的透明 PNG。旧站可在 Logo 旁点「生成站点图标」预览，保存后发布。丢弃草稿不会更新线上图标。
+- 写入时 `site_favicon` 必须与非空 `site_logo` 同时提交。后端校验 PNG data URL、192 KiB 上限、像素尺寸与完整解码，将图标及 Logo 摘要 `site_favicon_source` 与 Logo 同事务保存。摘要只由后端生成。
+- 省略图标且 Logo 未变时保留原图标。更换或移除 Logo 时清除失配的图标。浏览器无法读取图片（例如远程站点不允许跨域导出）时提示管理员并继续保存其他设置，服务端不下载外部图片。
+- 管理端、公开设置和 HTML 注入通过 `site_favicon_ready` 表示自定义 PNG 是否与当前 Logo 匹配，省略代表未就绪。图标字节只通过[图标接口](http_api.md#site_favicon)读取。内嵌首页、Vite 与浏览器在就绪前沿用自定义 Logo，没有 Logo 时使用内置 PNG。
 
 ### 社交分享
 
